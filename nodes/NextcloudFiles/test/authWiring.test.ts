@@ -3,8 +3,8 @@ import type { IExecuteFunctions, ILoadOptionsFunctions } from 'n8n-workflow';
 import {
 	buildPathListSearchCacheKey,
 	clearPathListSearchCache,
+	createFilesClient,
 	getCredentials,
-	nextcloudRequest,
 } from '../GenericFunctions';
 import { getFolders } from '../listSearch/getFolders';
 import { NextcloudFiles } from '../NextcloudFiles.node';
@@ -114,30 +114,12 @@ describe('NextcloudFiles credential resolution', () => {
 	])('authenticates %s requests with %s', async (authentication, credentialName) => {
 		const { context, httpRequestWithAuthentication } = mockContext(authentication);
 
-		await nextcloudRequest(context, 'PROPFIND', 'https://cloud.example.com/remote.php/dav/');
+		const client = await createFilesClient(context);
+		await client.propfind('https://cloud.example.com/remote.php/dav/');
 
 		expect(httpRequestWithAuthentication).toHaveBeenCalledWith(
 			credentialName,
 			expect.objectContaining({ method: 'PROPFIND' }),
-		);
-	});
-
-	it('prefers an explicitly passed credential name', async () => {
-		const { context, httpRequestWithAuthentication } = mockContext('basicAuth');
-
-		await nextcloudRequest(
-			context,
-			'GET',
-			'https://cloud.example.com/x',
-			undefined,
-			undefined,
-			undefined,
-			'nextcloudOAuth2Api',
-		);
-
-		expect(httpRequestWithAuthentication).toHaveBeenCalledWith(
-			'nextcloudOAuth2Api',
-			expect.anything(),
 		);
 	});
 });
@@ -157,7 +139,8 @@ describe('Nextcloud Files trigger compatibility', () => {
 		} as unknown as IExecuteFunctions;
 
 		const credentials = await getCredentials(context);
-		await nextcloudRequest(context, 'PROPFIND', 'https://cloud.example.com/remote.php/dav/');
+		const client = await createFilesClient(context);
+		await client.propfind('https://cloud.example.com/remote.php/dav/');
 
 		expect(getCredentialsMock).toHaveBeenCalledWith('nextcloudApi');
 		expect(credentials).toMatchObject({
