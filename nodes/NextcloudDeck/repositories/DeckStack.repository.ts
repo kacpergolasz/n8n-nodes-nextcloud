@@ -10,14 +10,15 @@ import { z } from 'zod';
 
 import type { DeckClient } from '../deck.client';
 import { deckCardSchema } from './DeckCard.repository';
-import { parseEmpty, parseWith, type Maybe } from '../shared/apiResponseHelpers';
+import { parseEmpty, parseWith, type Maybe } from '../../shared/apiResult';
 
 export const deckStackSchema = z
 	.object({
 		id: z.coerce.number(),
 		title: z.string(),
 		boardId: z.coerce.number(),
-		cards: z.array(deckCardSchema),
+		/** Create responses often omit `cards` until the stack is fetched with details. */
+		cards: z.array(deckCardSchema).default([]),
 		order: z.number(),
 		deletedAt: z.number(),
 		lastModified: z.number(),
