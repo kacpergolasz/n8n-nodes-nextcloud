@@ -48,6 +48,8 @@ What is missing:
 - `npm run lint:safety` (runs in CI, `.github/workflows/ci.yml:33-34`) fails on any
   `getNodeParameter('resource' | 'operation', 0)` under `nodes/**` (production code), so new nodes
   cannot reintroduce the bug.
+- CI runs `npm test`. Before this change it only ran lint, safety lint and build
+  (`.github/workflows/ci.yml`), so the new tests would not have gated anything.
 - Deck, Files and News each have a multi-item `execute()` test proving that item 1 is dispatched on
   item 1's `resource`, not item 0's.
 - The roadmap investigation is closed, with the audit outcome and the guard recorded.
@@ -149,7 +151,17 @@ contains `Unsupported resource: bogus` (proves per-item `resource`), and `paired
 context methods, add only those to the fake. Keep the fake local to each test file (three small
 copies; no shared helper, S3).
 
-#### 3. Roadmap
+#### 3. CI test step
+
+**File**: `.github/workflows/ci.yml`
+
+**Intent**: Make the test suite part of the CI gate (profile Q4). Without it, the multi-item tests
+only run locally.
+
+**Contract**: Add a `Run tests` step (`npm test`) after `Run safety lint`, before `Run build`. No
+other workflow changes.
+
+#### 4. Roadmap
 
 **File**: `context/foundation/roadmap.md`
 
@@ -169,6 +181,7 @@ issue #62. Use the file's existing status convention (`- **Status:** done`, e.g.
 - Standard n8n lint passes: `npm run lint`
 - All tests pass, including the three new multi-item execute tests: `npm test`
 - Build passes: `npm run build`
+- CI runs the test suite: `.github/workflows/ci.yml` has a `npm test` step and the PR's CI run shows it passing
 - Guard catches a regression: changing `NextcloudDeck.node.ts:86` to index `0` makes `npm run lint:safety`
   fail and makes the Deck multi-item test fail. Revert afterwards and do not commit the change. Record
   the evidence in the PR body.
@@ -230,3 +243,4 @@ None. No runtime behaviour changes.
 - [ ] 1.3 All tests pass, including the three new multi-item execute tests: `npm test`
 - [ ] 1.4 Build passes: `npm run build`
 - [ ] 1.5 Guard catches a regression (index `0` in Deck fails lint:safety and the Deck multi-item test; reverted)
+- [ ] 1.6 CI runs the test suite (`npm test` step in `ci.yml`, green on the PR)
