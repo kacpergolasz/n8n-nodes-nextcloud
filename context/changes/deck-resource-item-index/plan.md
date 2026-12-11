@@ -100,6 +100,11 @@ real `execute()` code path.
   reads, or default-value zeros (`getNodeParameter('order', itemIndex, 0)`). Starting point (not run
   locally, because this host has no Node toolchain):
   `CallExpression[callee.property.name='getNodeParameter'][arguments.0.value=/^(resource|operation)$/][arguments.1.value=0]`.
+- **Flat-config rule override.** In ESLint flat config, a rule set in a later block **replaces** the
+  same rule's options from earlier blocks. Before adding `no-restricted-syntax`, run
+  `npx eslint -c eslint.safety.config.mjs --print-config nodes/NextcloudDeck/NextcloudDeck.node.ts`.
+  If the `@n8n/node-cli` base config already sets `no-restricted-syntax`, copy its entries into the
+  new rule so none are dropped.
 - **Test fake fidelity.** The fake `getNodeParameter(name, index)` must return a value **based on
   `index`** for `resource` / `operation`, and it must throw on an index outside the item range. A fake
   that ignores the index would let the test pass against the bug (profile Q1).
@@ -135,12 +140,12 @@ violations.
 
 **Contract**: Each test builds a minimal fake `IExecuteFunctions` (`getInputData` → 2 items,
 `getNodeParameter` keyed by `(name, index)`, `continueOnFail` → `true`, `getNode`, `getCredentials`
-→ valid basic-auth data) and calls `new Nextcloud<X>().execute.call(fake)`. Inputs: item 0 =
-`{ resource: <valid>, operation: 'bogus' }`, item 1 = `{ resource: 'bogus', operation: 'bogus' }`.
-Expected output: two error items, where `[0].json.error` names item 0's resource as unsupported for
-`bogus`, `[1].json.error` contains `Unsupported resource: bogus`, and `pairedItem` is
-`{ item: 0 }` / `{ item: 1 }`. Also assert that the fake received
-`getNodeParameter('resource', 1)`. No HTTP mock is needed. If a node's `getCredentials` needs more
+→ valid basic-auth data) and calls `new Nextcloud<X>().execute.call(fake)`. Inputs (3 items):
+item 0 = `{ resource: <valid>, operation: 'bogusA' }`, item 1 = `{ resource: <valid>, operation: 'bogusB' }`,
+item 2 = `{ resource: 'bogus', operation: 'bogusC' }`. Expected output: three error items, where
+`[0]` / `[1]` name `bogusA` / `bogusB` respectively (proves per-item `operation`), `[2].json.error`
+contains `Unsupported resource: bogus` (proves per-item `resource`), and `pairedItem` is
+`{ item: 0..2 }`. No HTTP mock is needed. If a node's `getCredentials` needs more
 context methods, add only those to the fake. Keep the fake local to each test file (three small
 copies; no shared helper, S3).
 
@@ -153,8 +158,8 @@ copies; no shared helper, S3).
 **Contract**: Under `## Investigations`, change "Cross-node `resource` parameter index audit" to
 resolved. Record the audit outcome in 2-4 lines: Deck fixed in `dee54d5`; Files/News/Calendar
 correct; `authentication` at `0` is intentional; guard = `lint:safety` rule + multi-item tests;
-issue #62. Follow the file's existing convention for finished items if it has one; otherwise add a
-`**Status:** Resolved 2026-12-11` line.
+issue #62. Use the file's existing status convention (`- **Status:** done`, e.g. `roadmap.md:83`), here
+`- **Status:** done (2026-12-11, #62)`.
 
 ### Success Criteria:
 
@@ -170,8 +175,8 @@ issue #62. Follow the file's existing convention for finished items if it has on
 
 #### Manual Verification:
 
-- None. The issue's scenario (expression-driven `resource`) cannot be built in the n8n editor because
-  `resource` is `noDataExpression: true`, so the automated tests are the only meaningful check.
+None. The issue's scenario (expression-driven `resource`) cannot be built in the n8n editor because
+`resource` is `noDataExpression: true`, so the automated tests are the only meaningful check.
 
 **Implementation Note**: In `--auto` runs, attach the regression-check evidence to the PR instead of
 waiting for a manual gate.
@@ -182,7 +187,7 @@ waiting for a manual gate.
 
 ### Unit Tests:
 
-- Per node (Deck, Files, News): two-item run where items differ in `resource`; the outputs prove
+- Per node (Deck, Files, News): three-item run where items differ in `operation` and `resource`; the outputs prove
   per-item dispatch and correct `pairedItem`.
 - The fake `getNodeParameter` is index-sensitive and throws on unknown `(name, index)` pairs.
 
