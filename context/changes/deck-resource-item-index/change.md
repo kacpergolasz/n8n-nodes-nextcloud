@@ -1,7 +1,7 @@
 ---
 change_id: deck-resource-item-index
 title: Deck `resource` read with item index 0 in execute
-status: planned
+status: plan_reviewed
 created: 2026-12-11
 updated: 2026-12-11
 archived_at: null

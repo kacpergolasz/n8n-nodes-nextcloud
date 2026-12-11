@@ -34,7 +34,7 @@ could not be run locally (no Node on the planning host).
 | Code fix | None; the defect is already fixed in `dee54d5` | `NextcloudDeck.node.ts:86` reads at `i`; changing it again would be churn | Research |
 | Future-node guard | `no-restricted-syntax` rule in `eslint.safety.config.mjs` | Already enforced in CI for `nodes/**`; the only check that covers nodes not yet written | Research |
 | Regression test | Multi-item `execute()` test per resource-dispatching node (Deck, Files, News) | Profile Q1/Q2: testable logic gets a test on the real code path | Profile Q1, Q2 |
-| Test technique | Unsupported resource/operation errors with `continueOnFail`, no HTTP mock | Error messages expose which resource each item used; smallest fake possible | Plan |
+| Test technique | Unsupported resource/operation errors with `continueOnFail`, no HTTP mock | Error messages expose which resource and operation each item used (3 items); smallest fake possible | Plan |
 | `authentication` read at index `0` | Leave as is | Credentials are per node in n8n; `getCredentials` runs once before the loop | Research |
 | Shared test helper / dispatcher refactor | No; three local fakes | Profile S3: no premature abstraction | Profile S3 |
 | Roadmap entry | Mark resolved with the audit outcome | Profile P2: a stale doc is a bug | Profile P2 |
@@ -58,7 +58,7 @@ item was dispatched on.
 
 | Phase | What it delivers | Key risk |
 | --- | --- | --- |
-| 1. Guard per-item dispatch and close the investigation | Lint rule + 3 multi-item tests + resolved roadmap entry | Selector too broad (flags `listSearch` reads with no index) or too narrow; checked by the deliberate-regression step |
+| 1. Guard per-item dispatch and close the investigation | Lint rule + 3 multi-item tests + resolved roadmap entry | Selector too broad/narrow, or overriding a base `no-restricted-syntax`; checked by `--print-config` and the deliberate-regression step |
 
 **Prerequisites:** Node toolchain to run `npm ci`, `lint`, `lint:safety`, `test` and `build`.
 **Estimated effort:** ~1 short session, 1 phase.
