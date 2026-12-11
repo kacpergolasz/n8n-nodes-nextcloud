@@ -238,9 +238,9 @@ None. No runtime behaviour changes.
 
 #### Automated
 
-- [ ] 1.1 Safety lint passes on the current tree: `npm run lint:safety`
-- [ ] 1.2 Standard n8n lint passes: `npm run lint`
-- [ ] 1.3 All tests pass, including the three new multi-item execute tests: `npm test`
-- [ ] 1.4 Build passes: `npm run build`
-- [ ] 1.5 Guard catches a regression (index `0` in Deck fails lint:safety and the Deck multi-item test; reverted)
+- [x] 1.1 Safety lint passes on the current tree: `npm run lint:safety`
+- [x] 1.2 Standard n8n lint passes: `npm run lint`
+- [x] 1.3 All tests pass, including the three new multi-item execute tests: `npm test`
+- [x] 1.4 Build passes: `npm run build`
+- [x] 1.5 Guard catches a regression (index `0` in Deck fails lint:safety and the Deck multi-item test; reverted)
 - [ ] 1.6 CI runs the test suite (`npm test` step in `ci.yml`, green on the PR)
