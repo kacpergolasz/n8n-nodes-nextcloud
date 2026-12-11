@@ -38,10 +38,11 @@ could not be run locally (no Node on the planning host).
 | `authentication` read at index `0` | Leave as is | Credentials are per node in n8n; `getCredentials` runs once before the loop | Research |
 | Shared test helper / dispatcher refactor | No; three local fakes | Profile S3: no premature abstraction | Profile S3 |
 | Roadmap entry | Mark resolved with the audit outcome | Profile P2: a stale doc is a bug | Profile P2 |
+| CI test step | Add `npm test` to `ci.yml` | CI ran lint and build only, so tests gated nothing (found while fixing the lockfile) | Profile Q4 |
 
 ## Scope
 
-**In scope:** lint guard; multi-item execute tests for Deck, Files and News; roadmap update.
+**In scope:** lint guard; multi-item execute tests for Deck, Files and News; `npm test` step in CI (it was missing); roadmap update.
 
 **Out of scope:** changes to any `execute()` body; Calendar multi-item test (no resource
 dispatch); trigger nodes; typing Calendar's `operation` read (nice-to-have, S2).
@@ -58,7 +59,7 @@ item was dispatched on.
 
 | Phase | What it delivers | Key risk |
 | --- | --- | --- |
-| 1. Guard per-item dispatch and close the investigation | Lint rule + 3 multi-item tests + resolved roadmap entry | Selector too broad/narrow, or overriding a base `no-restricted-syntax`; checked by `--print-config` and the deliberate-regression step |
+| 1. Guard per-item dispatch and close the investigation | Lint rule + 3 multi-item tests + `npm test` in CI + resolved roadmap entry | Selector too broad/narrow, or overriding a base `no-restricted-syntax`; checked by `--print-config` and the deliberate-regression step |
 
 **Prerequisites:** Node toolchain to run `npm ci`, `lint`, `lint:safety`, `test` and `build`.
 **Estimated effort:** ~1 short session, 1 phase.
