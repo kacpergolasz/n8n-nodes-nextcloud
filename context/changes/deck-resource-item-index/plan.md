@@ -243,4 +243,4 @@ None. No runtime behaviour changes.
 - [x] 1.3 All tests pass, including the three new multi-item execute tests: `npm test` — e275707
 - [x] 1.4 Build passes: `npm run build` — e275707
 - [x] 1.5 Guard catches a regression (index `0` in Deck fails lint:safety and the Deck multi-item test; reverted) — e275707
-- [ ] 1.6 CI runs the test suite (`npm test` step in `ci.yml`, green on the PR)
+- [x] 1.6 CI runs the test suite (`npm test` step in `ci.yml`, green on the PR) — e275707
