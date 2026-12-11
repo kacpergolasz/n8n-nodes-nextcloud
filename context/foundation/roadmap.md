@@ -295,6 +295,9 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Issue:** `execute` reads `resource` via `getNodeParameter('resource', 0)` while every other parameter uses loop index `i`. In multi-item runs where `resource` is driven by an expression, every item is dispatched using the first item's resource.
 - **Scope:** Audit all suite node `execute` implementations (`NextcloudDeck`, `NextcloudFiles`, `NextcloudCalendar`, and future nodes).
 - **Known baseline (2026-07-19):** `NextcloudDeck` uses index `0`; `NextcloudFiles` uses index `i`; `NextcloudCalendar` has no `resource` parameter.
+- **Outcome (2026-12-11):** Deck was already fixed in `dee54d5` (per-file handler split, 2026-07-19); Files, News and Calendar read `resource` / `operation` at index `i`. `getNodeParameter('authentication', 0)` in Calendar is intentional (credentials are node-level).
+- **Guard:** `npm run lint:safety` bans `getNodeParameter('resource' | 'operation', 0)` under `nodes/**`; multi-item `execute()` tests for Deck, Files and News (`nodes/*/test/*.execute.test.ts`) run in CI. Change: `deck-resource-item-index`.
+- **Status:** done (2026-12-11, #62)
 
 ### ICS date / duration value class (Calendar follow-up)
 
