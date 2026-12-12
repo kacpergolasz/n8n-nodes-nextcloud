@@ -1,4 +1,4 @@
-import { assertIcsEndAfterStart, isoToIcsDateTime } from '../ics/dates';
+import { assertIcsEndAfterStart, floatingIcsToUtc, isoToIcsDateTime } from '../ics/dates';
 
 describe('isoToIcsDateTime', () => {
 	it('converts typical n8n UTC dateTime (ms + Z)', () => {
@@ -38,5 +38,15 @@ describe('assertIcsEndAfterStart', () => {
 			/End must be after Start/,
 		);
 		expect(() => assertIcsEndAfterStart('20260515', '20260510')).toThrow(/End must be after Start/);
+	});
+});
+
+describe('floatingIcsToUtc', () => {
+	it('uses the first occurrence of a repeated time', () => {
+		expect(floatingIcsToUtc('20261025T023000', 'Europe/Warsaw')).toBe('2026-10-25T00:30:00.000Z');
+	});
+
+	it('uses the offset before a skipped time', () => {
+		expect(floatingIcsToUtc('20260329T023000', 'Europe/Warsaw')).toBe('2026-03-29T01:30:00.000Z');
 	});
 });

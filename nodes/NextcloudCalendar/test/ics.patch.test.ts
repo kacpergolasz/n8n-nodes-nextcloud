@@ -208,6 +208,35 @@ END:VCALENDAR`;
 		expect(lastProp('DTEND', result.calendar)?.value).toBe('20260511T130000');
 	});
 
+	it('preserves both instants when changing only the timezone', () => {
+		const ast = parseIcs(RICH_ICS);
+		const result = patchEventCalendar(ast, { timezone: 'America/New_York' }, { now: FIXED_NOW });
+		const start = lastProp('DTSTART', result.calendar)!;
+		expect(tzidFromParams(start.params)).toBe('America/New_York');
+		expect(start.value).toBe('20260511T040000');
+		expect(lastProp('DTEND', result.calendar)?.value).toBe('20260511T050000');
+		expect(result.sequenceBumped).toBe(true);
+	});
+
+	it('uses the offset at each endpoint across a daylight saving change', () => {
+		const ast = parseIcs(
+			RICH_ICS.replace('20260511T100000', '20260329T013000').replace(
+				'20260511T110000',
+				'20260329T033000',
+			),
+		);
+		patchEventCalendar(ast, { timezone: 'UTC' }, { now: FIXED_NOW });
+		expect(lastProp('DTSTART', ast)?.value).toBe('20260329T003000');
+		expect(lastProp('DTEND', ast)?.value).toBe('20260329T013000');
+	});
+
+	it('interprets a supplied floating start in the new timezone and converts the stored end', () => {
+		const ast = parseIcs(RICH_ICS);
+		patchEventCalendar(ast, { timezone: 'UTC', start: '2026-05-11T08:30:00' }, { now: FIXED_NOW });
+		expect(lastProp('DTSTART', ast)?.value).toBe('20260511T083000');
+		expect(lastProp('DTEND', ast)?.value).toBe('20260511T090000');
+	});
+
 	it('converts UTC Z start/end to wall-clock when preserving TZID', () => {
 		const ast = parseIcs(RICH_ICS);
 		const result = patchEventCalendar(

@@ -2,6 +2,7 @@ import type { EventUpdatePatch } from '../EventInterface';
 import {
 	assertIcsEndAfterStart,
 	escapeIcsTextValue,
+	floatingIcsToUtc,
 	isoToFloatingIcsDateTimeInTzid,
 	isoToIcsDate,
 	isoToIcsDateTime,
@@ -80,13 +81,17 @@ function normalizeDateProp(prop: IcsProperty | undefined): string {
 	return `${allDay ? 'DATE' : 'DATETIME'}|${tzid}|${prop.value.trim()}`;
 }
 
-function existingValueAsIsoish(prop: IcsProperty): string {
+function existingValueAsIsoish(prop: IcsProperty, nextTzid?: string): string {
 	const v = prop.value.trim();
 	if (/^\d{8}$/.test(v)) {
 		return `${v.slice(0, 4)}-${v.slice(4, 6)}-${v.slice(6, 8)}`;
 	}
 	const m = v.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/);
 	if (m) {
+		const oldTzid = tzidFromParams(prop.params);
+		if (!m[7] && oldTzid && nextTzid && oldTzid !== nextTzid) {
+			return floatingIcsToUtc(v, oldTzid);
+		}
 		const base = `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}`;
 		return m[7] === 'Z' ? `${base}Z` : base;
 	}
@@ -224,8 +229,8 @@ export function patchEventCalendar(
 			);
 		}
 
-		const startIso = patch.start ?? (curStart ? existingValueAsIsoish(curStart) : undefined);
-		const endIso = patch.end ?? (curEnd ? existingValueAsIsoish(curEnd) : undefined);
+		const startIso = patch.start ?? (curStart ? existingValueAsIsoish(curStart, nextTzid) : undefined);
+		const endIso = patch.end ?? (curEnd ? existingValueAsIsoish(curEnd, nextTzid) : undefined);
 
 		if (!startIso || !endIso) {
 			const hasDuration = Boolean(lastProp(vevent, 'DURATION'));
