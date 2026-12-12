@@ -104,6 +104,25 @@ export function isoToIcsDate(iso: string): string {
 	throw new Error(`Invalid date for all-day conversion: ${iso}`);
 }
 
+/** Resolve a stored local DATE-TIME before projecting it into a different timezone. */
+export function floatingIcsToUtc(value: string, tzid: string): string {
+	// Compare wall-clock digits on a UTC scale so the host timezone never enters the calculation.
+	const wallMs = (digits: string) => Date.parse(`${icsDateOrDateTimeToIso('', digits)}Z`);
+	const target = wallMs(value);
+	const offsetAt = (instant: number) =>
+		wallMs(formatInstantAsFloatingInTzid(new Date(instant), tzid)) - instant;
+
+	// Try the offset before a possible transition first. RFC 5545 uses the first
+	// occurrence of a repeated time and the pre-transition offset for a skipped time.
+	const day = 24 * 60 * 60 * 1000;
+	const first = new Date(target - offsetAt(target - day));
+	if (formatInstantAsFloatingInTzid(first, tzid) === value) return first.toISOString();
+
+	const second = new Date(target - offsetAt(target + day));
+	const matches = formatInstantAsFloatingInTzid(second, tzid) === value;
+	return (matches ? second : first).toISOString();
+}
+
 /**
  * Convert ISO datetime to floating ICS DATE-TIME (no Z) for already-local wall-clock values.
  * Prefer {@link isoToFloatingIcsDateTimeInTzid} when writing TZID properties from UTC/`Z` input.
