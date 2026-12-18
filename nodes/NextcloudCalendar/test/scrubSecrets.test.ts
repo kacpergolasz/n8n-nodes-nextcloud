@@ -84,4 +84,14 @@ describe('scrubSecrets', () => {
 		expect(scrubbed).toBe('Request failed: Bearer [REDACTED] rejected');
 		expect(scrubbed).not.toContain(accessToken);
 	});
+
+	it('redacts Bearer tokens it was not given (e.g. a refreshed access token)', () => {
+		const unknownToken = 'Zx9fK2mQ7pL4vR8tW1yB6nC3dH5jA0sE';
+		expect(scrubSecrets(`Authorization: Bearer ${unknownToken}`)).toBe(
+			'Authorization: Bearer [REDACTED]',
+		);
+		expect(scrubSecrets(`401 for Bearer ${unknownToken} on PROPFIND`)).toBe(
+			'401 for Bearer [REDACTED] on PROPFIND',
+		);
+	});
 });
