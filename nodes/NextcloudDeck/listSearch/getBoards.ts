@@ -1,7 +1,8 @@
-import type { ILoadOptionsFunctions, INodeListSearchResult, JsonObject } from 'n8n-workflow';
+import type { ILoadOptionsFunctions, INodeListSearchResult } from 'n8n-workflow';
 import { NodeApiError } from 'n8n-workflow';
 
 import { getCredentials, loadBoards } from '../GenericFunctions';
+import { nodeApiErrorPayload } from '../../shared/parse';
 import { formatDeckAccessErrorMessage, getHttpStatusCode } from '../shared/httpStatus';
 import { scrubErrorMessage } from '../shared/scrubSecrets';
 
@@ -12,7 +13,7 @@ export async function getBoards(this: ILoadOptionsFunctions): Promise<INodeListS
 			results: boards.map((board) => ({ name: board.name, value: board.value })),
 		};
 	} catch (error) {
-		let secrets = {};
+		let secrets: Awaited<ReturnType<typeof getCredentials>> | undefined;
 		try {
 			secrets = await getCredentials(this);
 		} catch {
@@ -21,6 +22,6 @@ export async function getBoards(this: ILoadOptionsFunctions): Promise<INodeListS
 		const scrubbedMessage = scrubErrorMessage(error, secrets);
 		const statusCode = getHttpStatusCode(error);
 		const message = formatDeckAccessErrorMessage(statusCode, scrubbedMessage);
-		throw new NodeApiError(this.getNode(), { message } as JsonObject);
+		throw new NodeApiError(this.getNode(), nodeApiErrorPayload(message));
 	}
 }

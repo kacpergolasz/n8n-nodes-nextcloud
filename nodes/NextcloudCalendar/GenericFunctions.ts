@@ -1,19 +1,19 @@
-import type {
-	IDataObject,
-	IExecuteFunctions,
-	IHttpRequestMethods,
-	ILoadOptionsFunctions,
-} from 'n8n-workflow';
+import type { IDataObject } from 'n8n-workflow';
 
+import { assertHttpMethodIsValid } from '../shared/assertHttpMethodIsValid';
+import type { NextcloudHttpMethod } from '../shared/assertHttpMethodIsValid';
+import {
+	getNextcloudCredentials,
+	resolveCredentialName,
+} from '../shared/nextcloudCredentials';
+import { parseRequiredString } from '../shared/parse';
+import type { NextcloudRequestContext } from '../shared/requestContext';
 import type {
 	NextcloudCalendarOption,
 	NextcloudCredentialData,
 	NextcloudCredentialName,
 	NextcloudEventInput,
 } from './EventInterface';
-
-/** n8n's IHttpRequestMethods omits CalDAV verbs like PROPFIND. */
-type NextcloudHttpMethod = IHttpRequestMethods | 'PROPFIND';
 
 const CALENDAR_ROOT_MARKER = '/remote.php/dav/calendars/';
 
@@ -31,7 +31,9 @@ function parseTagValue(xml: string, tagName: string): string | undefined {
 }
 
 /** Nextcloud exposes calendars under `{base}/remote.php/dav/calendars/{username}/`. */
-export function buildCalendarHomeUrl(credentials: NextcloudCredentialData): string {
+export function buildCalendarHomeUrl(
+	credentials: Pick<NextcloudCredentialData, 'baseUrl' | 'username'>,
+): string {
 	const base = normalizeBaseUrl(credentials.baseUrl);
 	const user = encodeURIComponent(credentials.username);
 	return `${base}/remote.php/dav/calendars/${user}/`;
@@ -76,55 +78,35 @@ export function parseCalendarsFromXml(xml: string): NextcloudCalendarOption[] {
 	return calendars;
 }
 
-export function resolveCredentialName(authentication: string): NextcloudCredentialName {
-	return authentication === 'oAuth2' ? 'nextcloudOAuth2Api' : 'nextcloudApi';
-}
+export { resolveCredentialName };
 
 export async function getCredentials(
-	context: ILoadOptionsFunctions | IExecuteFunctions,
+	context: NextcloudRequestContext,
 ): Promise<NextcloudCredentialData> {
-	const authentication = context.getNodeParameter('authentication', 0, 'basicAuth') as string;
-	const credentialName = resolveCredentialName(authentication);
-	const raw = (await context.getCredentials(credentialName)) as IDataObject;
-
-	const base: NextcloudCredentialData = {
-		baseUrl: normalizeBaseUrl(raw.baseUrl as string),
-		username: raw.username as string,
-		credentialName,
-		authentication: authentication === 'oAuth2' ? 'oAuth2' : 'basicAuth',
-	};
-
-	if (credentialName === 'nextcloudApi') {
-		return {
-			...base,
-			appPassword: raw.appPassword as string,
-		};
-	}
-
-	const oauthTokenData = raw.oauthTokenData as IDataObject | undefined;
-
-	return {
-		...base,
-		accessToken: oauthTokenData?.access_token as string | undefined,
-		refreshToken: oauthTokenData?.refresh_token as string | undefined,
-		clientSecret: raw.clientSecret as string | undefined,
-	};
+	return await getNextcloudCredentials(context);
 }
 
 export async function nextcloudRequest(
-	context: ILoadOptionsFunctions | IExecuteFunctions,
+	context: NextcloudRequestContext,
 	method: NextcloudHttpMethod,
 	url: string,
 	body?: string | IDataObject,
 	headers?: IDataObject,
 	credentialName?: NextcloudCredentialName,
 ) {
+	assertHttpMethodIsValid(method);
+
 	const resolvedCredentialName =
 		credentialName ??
-		resolveCredentialName(context.getNodeParameter('authentication', 0, 'basicAuth') as string);
+		resolveCredentialName(
+			parseRequiredString(
+				context.getNodeParameter('authentication', 0, 'basicAuth'),
+				'Authentication',
+			),
+		);
 
 	return await context.helpers.httpRequestWithAuthentication.call(context, resolvedCredentialName, {
-		method: method as IHttpRequestMethods,
+		method: method,
 		url,
 		body,
 		headers: {
@@ -135,7 +117,7 @@ export async function nextcloudRequest(
 }
 
 export async function loadCalendars(
-	context: ILoadOptionsFunctions | IExecuteFunctions,
+	context: NextcloudRequestContext,
 ): Promise<NextcloudCalendarOption[]> {
 	const credentials = await getCredentials(context);
 	const calendarHomeUrl = buildCalendarHomeUrl(credentials);
@@ -307,7 +289,7 @@ function tzidFromParamPart(paramPart: string): string | undefined {
 
 /**
  * Parses the first VEVENT in an iCalendar blob into optional JSON fields (omit missing properties).
- * Excludes UID. Suitable for “get event” style responses.
+ * Excludes UID. Suitable for "get event" style responses.
  */
 export function parseIcsEventVerbose(rawIcs: string): IDataObject {
 	const unfolded = unfoldIcsContent(rawIcs.trim());
@@ -345,11 +327,11 @@ export function parseIcsEventVerbose(rawIcs: string): IDataObject {
 
 	const out: IDataObject = {};
 
-	const setIf = (key: string, val: unknown) => {
+	const setIf = (key: string, val: IDataObject[string]) => {
 		if (val === undefined || val === null) return;
 		if (typeof val === 'string' && val.length === 0) return;
 		if (Array.isArray(val) && val.length === 0) return;
-		out[key] = val as IDataObject[string];
+		out[key] = val;
 	};
 
 	const dtStart = lastByName.DTSTART;

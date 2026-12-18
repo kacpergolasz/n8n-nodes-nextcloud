@@ -1,14 +1,19 @@
-import type {
-	IDataObject,
-	IExecuteFunctions,
-	IHttpRequestMethods,
-	ILoadOptionsFunctions,
-} from 'n8n-workflow';
+import type { IDataObject } from 'n8n-workflow';
+import { z } from 'zod';
 
-import type { DirectoryEntry, NextcloudCredentialData, OcsEnvelope, ParsedShare } from './FilesInterface';
+import { assertHttpMethodIsValid } from '../shared/assertHttpMethodIsValid';
+import type { NextcloudHttpMethod } from '../shared/assertHttpMethodIsValid';
+import {
+	isPlainObject,
+	parseNextcloudCredentials,
+	type NextcloudCredentialData,
+} from '../shared/parse';
+import type { NextcloudRequestContext } from '../shared/requestContext';
+import type { DirectoryEntry, ParsedShare } from './FilesInterface';
 
-/** n8n's IHttpRequestMethods omits WebDAV verbs like PROPFIND, MKCOL, MOVE, and COPY. */
-export type NextcloudHttpMethod = IHttpRequestMethods | 'PROPFIND' | 'MKCOL' | 'MOVE' | 'COPY';
+export type { NextcloudHttpMethod };
+
+export type { NextcloudCredentialData };
 
 const FILES_ROOT_MARKER = '/remote.php/dav/files/';
 
@@ -155,9 +160,9 @@ export function parseDirectoryListingFromMultistatus(
 }
 
 export async function getCredentials(
-	context: ILoadOptionsFunctions | IExecuteFunctions,
+	context: NextcloudRequestContext,
 ): Promise<NextcloudCredentialData> {
-	const credentials = (await context.getCredentials('nextcloudApi')) as NextcloudCredentialData;
+	const credentials = parseNextcloudCredentials(await context.getCredentials('nextcloudApi'));
 
 	return {
 		baseUrl: normalizeBaseUrl(credentials.baseUrl),
@@ -167,15 +172,17 @@ export async function getCredentials(
 }
 
 export async function nextcloudRequest(
-	context: ILoadOptionsFunctions | IExecuteFunctions,
+	context: NextcloudRequestContext,
 	method: NextcloudHttpMethod,
 	url: string,
 	body?: string | Buffer | IDataObject,
 	headers?: IDataObject,
 	options?: IDataObject,
 ) {
+	assertHttpMethodIsValid(method);
+
 	return await context.helpers.httpRequestWithAuthentication.call(context, 'nextcloudApi', {
-		method: method as IHttpRequestMethods,
+		method: method,
 		url,
 		body,
 		headers: {
@@ -198,7 +205,7 @@ const DIRECTORY_PROPFIND_BODY = `<?xml version="1.0" encoding="utf-8" ?>
 </d:propfind>`;
 
 export async function loadDirectoryListing(
-	context: ILoadOptionsFunctions | IExecuteFunctions,
+	context: NextcloudRequestContext,
 	credentials: NextcloudCredentialData,
 	directoryPath: string,
 ): Promise<DirectoryEntry[]> {
@@ -327,7 +334,7 @@ export function clearPathListSearchCache(): void {
 }
 
 export async function collectPathEntriesRecursive(
-	context: ILoadOptionsFunctions | IExecuteFunctions,
+	context: NextcloudRequestContext,
 	credentials: NextcloudCredentialData,
 	options: PathListSearchScope & {
 		filter?: string;
@@ -481,20 +488,6 @@ export function buildSharePermissionsBitmask(
 	return permissionsToBitmask(sanitized);
 }
 
-/** Parse a share ID from node parameters or expressions such as `{{ $json.id }}`. */
-export function parseShareId(value: unknown): number {
-	if (value === undefined || value === null || value === '') {
-		throw new Error('Share ID is required');
-	}
-
-	const parsed = typeof value === 'number' ? value : Number(String(value).trim());
-	if (!Number.isFinite(parsed) || parsed <= 0) {
-		throw new Error('Share ID must be a positive number');
-	}
-
-	return parsed;
-}
-
 export const SHARE_UPDATE_FIELD_PERMISSIONS = 'permissions';
 export const SHARE_UPDATE_FIELD_PASSWORD = 'password';
 export const SHARE_UPDATE_FIELD_EXPIRE_DATE = 'expireDate';
@@ -541,24 +534,55 @@ export function buildShareUpdateBody(options: {
 	return body;
 }
 
-interface OcsPasswordValidationData {
-	passed?: boolean;
-	reason?: string;
+const ocsMetaSchema = z.object({
+	status: z.string(),
+	statuscode: z.number(),
+	message: z.union([z.string(), z.null()]).optional(),
+});
+
+const ocsEnvelopeSchema = z.object({
+	ocs: z.object({
+		meta: ocsMetaSchema,
+		data: z.unknown(),
+	}),
+});
+
+const ocsPasswordValidationDataSchema = z
+	.object({
+		passed: z.boolean().optional(),
+		reason: z.string().optional(),
+	})
+	.passthrough();
+
+export class OcsRequestError extends Error {
+	statusCode: number;
+
+	constructor(message: string, statusCode: number) {
+		super(message);
+		this.name = 'OcsRequestError';
+		this.statusCode = statusCode;
+	}
 }
 
 /** Parse the password_policy validate response; returns an error message when validation fails. */
 export function parseSharePasswordValidationResult(response: unknown): string | undefined {
-	const envelope = response as OcsEnvelope<OcsPasswordValidationData>;
-	const statusCode = envelope?.ocs?.meta?.statuscode;
-	const message = envelope?.ocs?.meta?.message;
+	const parsed = ocsEnvelopeSchema.safeParse(response);
+	if (!parsed.success) {
+		return undefined;
+	}
 
-	if (statusCode !== undefined && statusCode !== 100 && statusCode !== 200) {
+	const { meta, data } = parsed.data.ocs;
+	const statusCode = meta.statuscode;
+	const message = meta.message;
+
+	if (statusCode !== 100 && statusCode !== 200) {
 		return message?.trim() || `Password policy request failed with status ${statusCode}`;
 	}
 
-	if (envelope?.ocs?.data?.passed === false) {
+	const validation = ocsPasswordValidationDataSchema.safeParse(data);
+	if (validation.success && validation.data.passed === false) {
 		return (
-			envelope.ocs.data.reason?.trim() ||
+			validation.data.reason?.trim() ||
 			'Password does not meet the server password policy for public link shares'
 		);
 	}
@@ -572,7 +596,7 @@ export function parseSharePasswordValidationResult(response: unknown): string | 
  * the password_policy app is unavailable, or the validate request cannot be completed.
  */
 export async function validateSharePassword(
-	context: ILoadOptionsFunctions | IExecuteFunctions,
+	context: NextcloudRequestContext,
 	password: string,
 ): Promise<string | undefined> {
 	const trimmed = password.trim();
@@ -630,20 +654,20 @@ function asBoolean(value: unknown): boolean | undefined {
 }
 
 /** Normalize OCS share payloads that may be a single object or a one-element array (GET by ID). */
-export function normalizeOcsSharePayload(data: unknown): IDataObject {
+export function normalizeOcsSharePayload(data: unknown): Record<string, unknown> {
 	if (Array.isArray(data)) {
 		if (data.length === 0) {
 			throw new Error('Invalid OCS share payload');
 		}
 		const first = data[0];
-		if (typeof first === 'object' && first !== null && !Array.isArray(first)) {
-			return first as IDataObject;
+		if (isPlainObject(first)) {
+			return first;
 		}
 		throw new Error('Invalid OCS share payload');
 	}
 
-	if (typeof data === 'object' && data !== null) {
-		return data as IDataObject;
+	if (isPlainObject(data)) {
+		return data;
 	}
 
 	throw new Error('Invalid OCS share payload');
@@ -703,23 +727,23 @@ export function buildOcsFormBody(body?: IDataObject): string | undefined {
 }
 
 export function unwrapOcsResponse(response: unknown): unknown {
-	const envelope = response as OcsEnvelope;
-	const statusCode = envelope?.ocs?.meta?.statuscode;
-	const message = envelope?.ocs?.meta?.message;
-
-	if (statusCode === undefined) {
+	const parsed = ocsEnvelopeSchema.safeParse(response);
+	if (!parsed.success) {
 		throw new Error('Invalid OCS response envelope');
 	}
 
+	const { meta, data } = parsed.data.ocs;
+	const statusCode = meta.statuscode;
+	const message = meta.message;
+
 	if (statusCode !== 100 && statusCode !== 200) {
-		const ocsError = new Error(
+		throw new OcsRequestError(
 			message?.trim() || `OCS request failed with status ${statusCode}`,
-		) as Error & { statusCode: number };
-		ocsError.statusCode = statusCode;
-		throw ocsError;
+			statusCode,
+		);
 	}
 
-	return envelope.ocs.data;
+	return data;
 }
 
 /**
@@ -727,7 +751,7 @@ export function unwrapOcsResponse(response: unknown): unknown {
  * Forces JSON output and unwraps the `ocs.data` envelope.
  */
 export async function ocsRequest(
-	context: ILoadOptionsFunctions | IExecuteFunctions,
+	context: NextcloudRequestContext,
 	method: NextcloudHttpMethod,
 	apiPath: string,
 	body?: IDataObject,
