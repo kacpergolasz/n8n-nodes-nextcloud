@@ -170,7 +170,7 @@ export function parseBinaryBuffer(value: unknown, label = 'Response'): Buffer {
 
 /**
  * Basic-auth Nextcloud API credential bag (`nextcloudApi`).
- * Calendar OAuth assembly stays node-local until that phase adopts shared helpers.
+ * OAuth2-aware shared credential parsing lives in `nextcloudCredentials.ts`.
  */
 export const nextcloudCredentialSchema = z.object({
 	baseUrl: z.string().min(1, 'Base URL is required'),

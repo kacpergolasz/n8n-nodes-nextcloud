@@ -5,6 +5,7 @@ import { getCredentials, loadStacks, resolveBoardId } from '../GenericFunctions'
 import { nodeApiErrorPayload, parseLocatorParamValue } from '../../shared/parse';
 import { formatDeckAccessErrorMessage, getHttpStatusCode } from '../shared/httpStatus';
 import { scrubErrorMessage } from '../shared/scrubSecrets';
+import type { ScrubSecretsInput } from '../shared/scrubSecrets';
 
 export async function getStacks(this: ILoadOptionsFunctions): Promise<INodeListSearchResult> {
 	try {
@@ -19,7 +20,7 @@ export async function getStacks(this: ILoadOptionsFunctions): Promise<INodeListS
 			results: stacks.map((stack) => ({ name: stack.name, value: stack.value })),
 		};
 	} catch (error) {
-		let secrets = {};
+		let secrets: ScrubSecretsInput | undefined;
 		try {
 			secrets = await getCredentials(this);
 		} catch {
