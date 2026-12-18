@@ -272,11 +272,11 @@ OAuth2 adds no per-request cost beyond token injection; n8n caches and refreshes
 
 #### Automated
 
-- [x] 2.1 Calendar node exposes `authentication` selector and both credentials with `displayOptions`
-- [x] 2.2 `GenericFunctions` resolves credential name from `authentication` (no hard-coded `'nextcloudApi'` in `nextcloudRequest`)
-- [x] 2.3 `npm run build` succeeds
-- [x] 2.4 `npm run lint` succeeds
-- [x] 2.5 `npm test` succeeds (OAuth2 scrubbing + credential-name resolution + existing suites)
+- [x] 2.1 Calendar node exposes `authentication` selector and both credentials with `displayOptions` — b19924a
+- [x] 2.2 `GenericFunctions` resolves credential name from `authentication` (no hard-coded `'nextcloudApi'` in `nextcloudRequest`) — b19924a
+- [x] 2.3 `npm run build` succeeds — b19924a
+- [x] 2.4 `npm run lint` succeeds — b19924a
+- [x] 2.5 `npm test` succeeds (OAuth2 scrubbing + credential-name resolution + existing suites) — b19924a
 
 #### Manual
 
