@@ -44,7 +44,9 @@ describe('scrubSecrets', () => {
 		expect(
 			scrubErrorMessage(new Error(`bad auth ${appPassword}`), { appPassword, username }),
 		).toBe('bad auth [REDACTED]');
-		expect(scrubErrorMessage(`token=${appPassword}`, { appPassword })).toBe('token=[REDACTED]');
+		expect(scrubErrorMessage(`token=${appPassword}`, { username: '', appPassword })).toBe(
+			'token=[REDACTED]',
+		);
 	});
 
 	it('redacts OAuth2 accessToken, refreshToken, and clientSecret', () => {
@@ -62,7 +64,11 @@ describe('scrubSecrets', () => {
 	it('redacts Authorization Bearer blobs', () => {
 		const accessToken = 'oauth-access-token-fixture';
 		const input = `Authorization: Bearer ${accessToken}`;
-		const scrubbed = scrubSecrets(input, { accessToken });
+		const scrubbed = scrubSecrets(input, {
+			accessToken,
+			refreshToken: '',
+			clientSecret: '',
+		});
 		expect(scrubbed).toBe('Authorization: Bearer [REDACTED]');
 		expect(scrubbed).not.toContain(accessToken);
 	});
@@ -70,7 +76,11 @@ describe('scrubSecrets', () => {
 	it('redacts standalone Bearer token blobs', () => {
 		const accessToken = 'oauth-access-token-fixture';
 		const input = `Request failed: Bearer ${accessToken} rejected`;
-		const scrubbed = scrubSecrets(input, { accessToken });
+		const scrubbed = scrubSecrets(input, {
+			accessToken,
+			refreshToken: '',
+			clientSecret: '',
+		});
 		expect(scrubbed).toBe('Request failed: Bearer [REDACTED] rejected');
 		expect(scrubbed).not.toContain(accessToken);
 	});

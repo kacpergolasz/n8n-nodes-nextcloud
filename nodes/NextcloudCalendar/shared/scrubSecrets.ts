@@ -1,25 +1,39 @@
 const REDACTED = '[REDACTED]';
 
-export type ScrubSecretsInput = {
-	appPassword?: string;
-	username?: string;
-	accessToken?: string;
-	refreshToken?: string;
-	clientSecret?: string;
-};
+export type ScrubSecretsInput =
+	| {
+			username: string;
+			appPassword: string;
+	  }
+	| {
+			accessToken: string;
+			refreshToken: string;
+			clientSecret: string;
+	  };
 
 /**
  * Redact Nextcloud credential material from user-visible error strings.
  * Covers Basic Auth, OAuth2 tokens, and URL-embedded credentials.
  */
-export function scrubSecrets(text: string, secrets: ScrubSecretsInput = {}): string {
+function getBasicSecrets(secrets?: ScrubSecretsInput) {
+	return secrets && 'username' in secrets ? secrets : undefined;
+}
+
+function getOAuth2Secrets(secrets?: ScrubSecretsInput) {
+	return secrets && 'accessToken' in secrets ? secrets : undefined;
+}
+
+export function scrubSecrets(text: string, secrets?: ScrubSecretsInput): string {
 	let out = text;
 
-	const username = secrets.username?.trim() ?? '';
-	const appPassword = secrets.appPassword?.trim() ?? '';
-	const accessToken = secrets.accessToken?.trim() ?? '';
-	const refreshToken = secrets.refreshToken?.trim() ?? '';
-	const clientSecret = secrets.clientSecret?.trim() ?? '';
+	const basic = getBasicSecrets(secrets);
+	const oauth2 = getOAuth2Secrets(secrets);
+
+	const username = basic?.username?.trim() ?? '';
+	const appPassword = basic?.appPassword?.trim() ?? '';
+	const accessToken = oauth2?.accessToken?.trim() ?? '';
+	const refreshToken = oauth2?.refreshToken?.trim() ?? '';
+	const clientSecret = oauth2?.clientSecret?.trim() ?? '';
 
 	if (username && appPassword) {
 		out = out.split(`${username}:${appPassword}`).join(`${username}:${REDACTED}`);
@@ -54,7 +68,7 @@ export function scrubSecrets(text: string, secrets: ScrubSecretsInput = {}): str
 	return out;
 }
 
-export function scrubErrorMessage(error: unknown, secrets: ScrubSecretsInput = {}): string {
+export function scrubErrorMessage(error: unknown, secrets?: ScrubSecretsInput): string {
 	const message = error instanceof Error ? error.message : String(error);
 	return scrubSecrets(message, secrets);
 }

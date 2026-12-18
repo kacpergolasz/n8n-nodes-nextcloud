@@ -146,13 +146,19 @@ export class NextcloudCalendar implements INodeType {
 				}
 			} catch (error) {
 				const statusCode = getHttpStatusCode(error);
-				const scrubbedMessage = scrubErrorMessage(error, {
-					username: credentials.username,
-					appPassword: credentials.appPassword,
-					accessToken: credentials.accessToken,
-					refreshToken: credentials.refreshToken,
-					clientSecret: credentials.clientSecret,
-				});
+				const scrubbedMessage = scrubErrorMessage(
+					error,
+					credentials.authentication === 'oAuth2'
+						? {
+								accessToken: credentials.accessToken ?? '',
+								refreshToken: credentials.refreshToken ?? '',
+								clientSecret: credentials.clientSecret ?? '',
+						  }
+						: {
+								username: credentials.username,
+								appPassword: credentials.appPassword ?? '',
+						  },
+				);
 				const message =
 					statusCode === 404 ? `Event not found (404)` : scrubbedMessage;
 
