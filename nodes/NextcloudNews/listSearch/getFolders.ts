@@ -5,6 +5,7 @@ import { getCredentials, loadFolders } from '../GenericFunctions';
 import { nodeApiErrorPayload } from '../../shared/parse';
 import { formatNewsAccessErrorMessage, getHttpStatusCode } from '../shared/httpStatus';
 import { scrubErrorMessage } from '../shared/scrubSecrets';
+import type { ScrubSecretsInput } from '../shared/scrubSecrets';
 
 export async function getFolders(this: ILoadOptionsFunctions): Promise<INodeListSearchResult> {
 	try {
@@ -13,7 +14,7 @@ export async function getFolders(this: ILoadOptionsFunctions): Promise<INodeList
 			results: folders.map((folder) => ({ name: folder.name, value: folder.value })),
 		};
 	} catch (error) {
-		let secrets = {};
+		let secrets: ScrubSecretsInput | undefined;
 		try {
 			secrets = await getCredentials(this);
 		} catch {

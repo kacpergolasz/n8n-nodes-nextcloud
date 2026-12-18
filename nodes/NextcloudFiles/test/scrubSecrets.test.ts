@@ -44,6 +44,8 @@ describe('Nextcloud Files scrubSecrets', () => {
 		expect(
 			scrubErrorMessage(new Error(`bad auth ${appPassword}`), { appPassword, username }),
 		).toBe('bad auth [REDACTED]');
-		expect(scrubErrorMessage(`token=${appPassword}`, { appPassword })).toBe('token=[REDACTED]');
+		expect(scrubErrorMessage(`token=${appPassword}`, { username: '', appPassword })).toBe(
+			'token=[REDACTED]',
+		);
 	});
 });

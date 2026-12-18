@@ -8,7 +8,8 @@ import {
 import type { NewsItem } from '../NextcloudNews/NewsInterface';
 import { itemToJson } from '../NextcloudNews/resources/shared/entityJson';
 import { scrubErrorMessage } from '../NextcloudNews/shared/scrubSecrets';
-import { parseLocatorParamValue, parseRequiredBoolean, type NextcloudCredentialData } from '../shared/parse';
+import type { ScrubSecretsInput } from '../NextcloudNews/shared/scrubSecrets';
+import { parseLocatorParamValue, parseRequiredBoolean } from '../shared/parse';
 import type { NextcloudRequestContext } from '../shared/requestContext';
 import {
 	buildNewsItemsQueryParams,
@@ -592,7 +593,7 @@ export async function runNewsPoll(
 			return { credentials, resolved, limits };
 		},
 		async (error) => {
-			let secrets: NextcloudCredentialData | Record<string, never> = {};
+			let secrets: ScrubSecretsInput | undefined;
 			try {
 				secrets = await getCredentials(context);
 			} catch {

@@ -12,6 +12,7 @@ import {
 	setCachedPathListOptions,
 } from '../GenericFunctions';
 import { scrubErrorMessage } from '../shared/scrubSecrets';
+import type { ScrubSecretsInput } from '../shared/scrubSecrets';
 import { nodeApiErrorPayload, parseOptionalString } from '../../shared/parse';
 
 function parsePaginationOffset(paginationToken?: string): number {
@@ -46,7 +47,7 @@ export async function getFolders(
 
 		return paginatePathListOptions(options, offset);
 	} catch (error) {
-		let secrets = {};
+		let secrets: ScrubSecretsInput | undefined;
 		try {
 			secrets = await getCredentials(this);
 		} catch {

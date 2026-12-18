@@ -11,6 +11,7 @@ import {
 	setCachedPathListOptions,
 } from '../../NextcloudFiles/GenericFunctions';
 import { scrubErrorMessage } from '../../NextcloudFiles/shared/scrubSecrets';
+import type { ScrubSecretsInput } from '../../NextcloudFiles/shared/scrubSecrets';
 import { nodeApiErrorPayload } from '../../shared/parse';
 
 const FOLDERS_ONLY_SCOPE = { includeFiles: false, includeFolders: true } as const;
@@ -51,7 +52,7 @@ export async function getFolders(
 
 		return paginatePathListOptions(options, offset);
 	} catch (error) {
-		let secrets = {};
+		let secrets: ScrubSecretsInput | undefined;
 		try {
 			secrets = await getCredentials(this);
 		} catch {

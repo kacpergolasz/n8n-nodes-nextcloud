@@ -1,20 +1,11 @@
 import type { ILoadOptionsFunctions, INodeListSearchResult } from 'n8n-workflow';
 import { NodeApiError } from 'n8n-workflow';
 
+import { toScrubSecretsInput } from '../../shared/nextcloudCredentials';
 import { nodeApiErrorPayload } from '../../shared/parse';
 import { getCredentials, loadCalendars } from '../GenericFunctions';
 import { scrubErrorMessage } from '../shared/scrubSecrets';
 import type { ScrubSecretsInput } from '../shared/scrubSecrets';
-
-function toScrubSecretsInput(credentials: Awaited<ReturnType<typeof getCredentials>>): ScrubSecretsInput {
-	return {
-		username: credentials.username,
-		appPassword: credentials.appPassword,
-		accessToken: credentials.accessToken,
-		refreshToken: credentials.refreshToken,
-		clientSecret: credentials.clientSecret,
-	};
-}
 
 export async function getCalendars(this: ILoadOptionsFunctions): Promise<INodeListSearchResult> {
 	try {
@@ -23,7 +14,7 @@ export async function getCalendars(this: ILoadOptionsFunctions): Promise<INodeLi
 			results: calendars.map((calendar) => ({ name: calendar.name, value: calendar.value })),
 		};
 	} catch (error) {
-		let secrets: ScrubSecretsInput = {};
+		let secrets: ScrubSecretsInput | undefined;
 		try {
 			secrets = toScrubSecretsInput(await getCredentials(this));
 		} catch {
