@@ -4,17 +4,17 @@ import { z } from 'zod';
 import { assertHttpMethodIsValid } from '../shared/assertHttpMethodIsValid';
 import type { NextcloudHttpMethod } from '../shared/assertHttpMethodIsValid';
 import {
-	isPlainObject,
-	parseNextcloudCredentials,
-	type NextcloudCredentialData,
-} from '../shared/parse';
+	parseBasicNextcloudCredentials,
+	type NextcloudBasicCredentialBag,
+} from '../shared/nextcloudCredentials';
+import { isPlainObject } from '../shared/parse';
 import type { NextcloudRequestContext } from '../shared/requestContext';
 import type { DirectoryEntry, ParsedShare } from './FilesInterface';
 import { getHttpStatusCode } from './shared/httpStatus';
 
 export type { NextcloudHttpMethod };
 
-export type { NextcloudCredentialData };
+export type NextcloudCredentialData = NextcloudBasicCredentialBag;
 
 const FILES_ROOT_MARKER = '/remote.php/dav/files/';
 
@@ -163,13 +163,7 @@ export function parseDirectoryListingFromMultistatus(
 export async function getCredentials(
 	context: NextcloudRequestContext,
 ): Promise<NextcloudCredentialData> {
-	const credentials = parseNextcloudCredentials(await context.getCredentials('nextcloudApi'));
-
-	return {
-		baseUrl: normalizeBaseUrl(credentials.baseUrl),
-		username: credentials.username,
-		appPassword: credentials.appPassword,
-	};
+	return parseBasicNextcloudCredentials(await context.getCredentials('nextcloudApi'));
 }
 
 export async function nextcloudRequest(
