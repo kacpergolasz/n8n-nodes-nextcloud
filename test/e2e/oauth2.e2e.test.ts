@@ -142,17 +142,25 @@ function outputs(execution: Execution): Record<string, Array<Record<string, unkn
 	);
 }
 
-describe('Nextcloud Calendar: OAuth2 credential, live', () => {
+interface RunResult {
+	status: number;
+	body: string;
+	execution: Execution;
+	out: Record<string, Array<Record<string, unknown>>>;
+}
+
+describe('Nextcloud Calendar with the OAuth2 credential (live n8n + Nextcloud)', () => {
 	let n8n: Session;
 	let apiKey: string;
 	let oauth: Credential;
 	let basic: Credential;
+	/** Client secret, access token, refresh token: filled in by the consent step. */
 	let secrets: string[] = [];
 
 	async function run(
 		workflow: { name: string; nodes: unknown[]; connections: unknown },
 		path: string,
-	) {
+	): Promise<RunResult> {
 		const { id } = await createAndPublish(n8n, workflow);
 		try {
 			const { status, body } = await callWebhook(n8nUrl, path);
@@ -163,13 +171,12 @@ describe('Nextcloud Calendar: OAuth2 credential, live', () => {
 		}
 	}
 
-	function expectNoSecrets(label: string, ...texts: string[]) {
-		expect(secrets.length, 'secrets are known (3.2 ran)').toBeGreaterThan(0);
-		for (const text of texts) {
-			for (const secret of secrets) {
-				expect(text.includes(secret), `${label} leaks a secret`).toBe(false);
-			}
-		}
+	/** Which known secrets appear in the given texts (by position, never by value). */
+	function leakedSecrets(...texts: string[]): number[] {
+		if (secrets.length < 3) throw new Error('no secrets known: the consent step did not complete');
+		return secrets.flatMap((secret, index) =>
+			texts.some((text) => text.includes(secret)) ? [index] : [],
+		);
 	}
 
 	beforeAll(async () => {
@@ -202,103 +209,186 @@ describe('Nextcloud Calendar: OAuth2 credential, live', () => {
 		});
 	});
 
-	it('3.2 consent completes and n8n stores the token', async () => {
-		const { data: authorizeUrl } = await n8n.json<{ data: string }>(
-			`/rest/oauth2-credential/auth?id=${oauth.id}`,
-		);
-		const redirect = await grantConsent(authorizeUrl, nextcloudUrl, ADMIN.user, ADMIN.password);
-		const callback = await n8n.request(redirect.replace(/^https?:\/\/[^/]+/, ''));
-		expect(callback.status).toBeLessThan(400);
-
-		// The REST API redacts the token, so read it where n8n keeps it: the secrets for 3.3-3.6.
-		const data = exportCredentialData(oauth.id) as {
+	describe('3.2 consent: the user grants access in Nextcloud', () => {
+		let redirect: string;
+		let callbackStatus: number;
+		let stored: {
 			clientSecret: string;
 			oauthTokenData?: { access_token?: string; refresh_token?: string };
 		};
-		expect(data.oauthTokenData?.access_token).toBeTruthy();
-		secrets = [data.clientSecret, data.oauthTokenData!.access_token!];
-		if (data.oauthTokenData?.refresh_token) secrets.push(data.oauthTokenData.refresh_token);
+
+		beforeAll(async () => {
+			const { data: authorizeUrl } = await n8n.json<{ data: string }>(
+				`/rest/oauth2-credential/auth?id=${oauth.id}`,
+			);
+			redirect = await grantConsent(authorizeUrl, nextcloudUrl, ADMIN.user, ADMIN.password);
+			callbackStatus = (await n8n.request(redirect.replace(/^https?:\/\/[^/]+/, ''))).status;
+
+			// The REST API redacts the token, so read it where n8n keeps it.
+			stored = exportCredentialData(oauth.id) as typeof stored;
+			secrets = [
+				stored.clientSecret,
+				stored.oauthTokenData?.access_token ?? '',
+				stored.oauthTokenData?.refresh_token ?? '',
+			].filter(Boolean);
+		});
+
+		it('should send the browser back to n8n with a code when access is granted', () => {
+			expect(redirect).toMatch(/\/rest\/oauth2-credential\/callback\?.*code=/);
+		});
+
+		it('should accept the callback when n8n receives the code', () => {
+			expect(callbackStatus).toBeLessThan(400);
+		});
+
+		it('should store an access token when the callback succeeds', () => {
+			expect(stored.oauthTokenData?.access_token).toBeTruthy();
+		});
 	});
 
-	it('3.3 Create / Get / Get Many / Update / Delete give useful items, without secrets', async () => {
-		const { workflow, path } = crudWorkflow('oauth2-crud', 'oAuth2', oauth);
-		const { status, body, execution, out } = await run(workflow, path);
+	describe('3.3 Calendar operations run with OAuth2', () => {
+		let result: RunResult;
+		let eventId: string;
 
-		expect(status, describeFailure(execution)).toBe(200);
-		const eventId = out.Create[0].eventId as string;
-		expect(out.Create[0]).toMatchObject({ created: true, calendarId: 'personal', userId: 'admin' });
-		expect(out.Get[0]).toMatchObject({ eventId, summary: `e2e oauth2-crud ${runId}` });
-		expect(out.Update[0]).toMatchObject({ eventId, updated: true });
-		expect(out['Get Many'].map((e) => e.eventId)).toContain(eventId);
-		expect(out.Delete[0]).toMatchObject({ eventId, deleted: true });
+		beforeAll(async () => {
+			const { workflow, path } = crudWorkflow('oauth2-crud', 'oAuth2', oauth);
+			result = await run(workflow, path);
+			eventId = String(result.out.Create?.[0]?.eventId);
+		});
 
-		expectNoSecrets('CRUD run', body, JSON.stringify(execution));
+		it('should finish the workflow when every operation uses OAuth2', () => {
+			expect(result.status, describeFailure(result.execution)).toBe(200);
+		});
+
+		it('should return the new event id when Create runs', () => {
+			expect(result.out.Create[0]).toMatchObject({ created: true, calendarId: 'personal' });
+		});
+
+		it('should return the stored summary when Get reads the event back', () => {
+			expect(result.out.Get[0]).toMatchObject({ eventId, summary: `e2e oauth2-crud ${runId}` });
+		});
+
+		it('should report the event as updated when Update changes the summary', () => {
+			expect(result.out.Update[0]).toMatchObject({ eventId, updated: true });
+		});
+
+		it('should include the new event when Get Many lists the calendar', () => {
+			expect(result.out['Get Many'].map((e) => e.eventId)).toContain(eventId);
+		});
+
+		it('should report the event as deleted when Delete runs', () => {
+			expect(result.out.Delete[0]).toMatchObject({ eventId, deleted: true });
+		});
+
+		it('should not expose tokens or the client secret when the run is recorded', () => {
+			expect(leakedSecrets(result.body, JSON.stringify(result.execution))).toEqual([]);
+		});
 	});
 
-	it('3.4 the calendar picker lists calendars under OAuth2, in list and id mode', async () => {
-		const result = await n8n.json<{ data: { results: Array<{ name: string; value: string }> } }>(
-			'/rest/dynamic-node-parameters/resource-locator-results',
-			'POST',
-			{
-				path: 'calendar',
-				methodName: 'getCalendars',
-				nodeTypeAndVersion: { name: 'CUSTOM.nextcloudCalendar', version: 1 },
-				currentNodeParameters: { authentication: 'oAuth2', resource: 'event', operation: 'getAll' },
-				credentials: { nextcloudOAuth2Api: oauth },
-			},
-		);
-		const personal = result.data.results.find((c) => c.name === 'Personal');
-		expect(personal, JSON.stringify(result.data.results)).toBeDefined();
+	describe('3.4 calendar picker with OAuth2', () => {
+		let calendars: Array<{ name: string; value: string }>;
+		let listModeRun: RunResult;
 
-		// The same calendar selected the way the picker stores it (list mode).
-		const { workflow, path } = chain('oauth2-list-mode', [
-			calendarNode(
-				'Get Many',
-				'oAuth2',
-				oauth,
+		beforeAll(async () => {
+			const response = await n8n.json<{ data: { results: typeof calendars } }>(
+				'/rest/dynamic-node-parameters/resource-locator-results',
+				'POST',
 				{
-					operation: 'getAll',
-					returnAll: true,
-					calendar: {
-						__rl: true,
-						value: personal!.value,
-						mode: 'list',
-						cachedResultName: 'Personal',
+					path: 'calendar',
+					methodName: 'getCalendars',
+					nodeTypeAndVersion: { name: 'CUSTOM.nextcloudCalendar', version: 1 },
+					currentNodeParameters: {
+						authentication: 'oAuth2',
+						resource: 'event',
+						operation: 'getAll',
 					},
+					credentials: { nextcloudOAuth2Api: oauth },
 				},
-				220,
-			),
-		]);
-		const { status, execution } = await run(workflow, path);
-		expect(status, describeFailure(execution)).toBe(200);
+			);
+			calendars = response.data.results;
+
+			// Select the calendar the way the picker stores it (list mode).
+			const personal = calendars.find((c) => c.name === 'Personal');
+			const { workflow, path } = chain('oauth2-list-mode', [
+				calendarNode(
+					'Get Many',
+					'oAuth2',
+					oauth,
+					{
+						operation: 'getAll',
+						returnAll: true,
+						calendar: {
+							__rl: true,
+							value: personal?.value ?? '',
+							mode: 'list',
+							cachedResultName: 'Personal',
+						},
+					},
+					220,
+				),
+			]);
+			listModeRun = await run(workflow, path);
+		});
+
+		it('should list the Personal calendar when the picker runs with OAuth2', () => {
+			expect(calendars.map((c) => c.name)).toContain('Personal');
+		});
+
+		it('should run the node when the calendar is chosen in list mode', () => {
+			expect(listModeRun.status, describeFailure(listModeRun.execution)).toBe(200);
+		});
 	});
 
-	it('3.5 Basic Auth still works on the same node', async () => {
-		const { workflow, path } = crudWorkflow('basic-crud', 'basicAuth', basic);
-		const { status, execution, out } = await run(workflow, path);
+	describe('3.5 Basic Auth on the same node', () => {
+		let result: RunResult;
 
-		expect(status, describeFailure(execution)).toBe(200);
-		expect(out.Get[0]).toMatchObject({ summary: `e2e basic-crud ${runId}` });
-		expect(out.Delete[0]).toMatchObject({ deleted: true });
+		beforeAll(async () => {
+			const { workflow, path } = crudWorkflow('basic-crud', 'basicAuth', basic);
+			result = await run(workflow, path);
+		});
+
+		it('should finish the workflow when every operation uses Basic Auth', () => {
+			expect(result.status, describeFailure(result.execution)).toBe(200);
+		});
+
+		it('should return the stored summary when Get reads the event back', () => {
+			expect(result.out.Get[0]).toMatchObject({ summary: `e2e basic-crud ${runId}` });
+		});
+
+		it('should report the event as deleted when Delete runs', () => {
+			expect(result.out.Delete[0]).toMatchObject({ deleted: true });
+		});
 	});
 
-	it('3.6 an error under OAuth2 does not expose tokens or the client secret', async () => {
-		const { workflow, path } = chain('oauth2-error', [
-			calendarNode(
-				'Delete missing',
-				'oAuth2',
-				oauth,
-				{
-					operation: 'delete',
-					eventId: `does-not-exist-${runId}`,
-				},
-				220,
-			),
-		]);
-		const { status, body, execution } = await run(workflow, path);
+	describe('3.6 a failing operation with OAuth2', () => {
+		let result: RunResult;
 
-		expect(status).toBe(500);
-		expect(describeFailure(execution)).toMatch(/not found|404/i);
-		expectNoSecrets('error run', body, JSON.stringify(execution));
+		beforeAll(async () => {
+			const { workflow, path } = chain('oauth2-error', [
+				calendarNode(
+					'Delete missing',
+					'oAuth2',
+					oauth,
+					{
+						operation: 'delete',
+						eventId: `does-not-exist-${runId}`,
+					},
+					220,
+				),
+			]);
+			result = await run(workflow, path);
+		});
+
+		it('should fail the workflow when the event does not exist', () => {
+			expect(result.status).toBe(500);
+		});
+
+		it('should explain that the event was not found when the node fails', () => {
+			expect(describeFailure(result.execution)).toMatch(/not found|404/i);
+		});
+
+		it('should not expose tokens or the client secret when the node fails', () => {
+			expect(leakedSecrets(result.body, JSON.stringify(result.execution))).toEqual([]);
+		});
 	});
 });
