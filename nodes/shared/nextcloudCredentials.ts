@@ -81,36 +81,55 @@ const nextcloudCredentialSchema = z.discriminatedUnion('credentialName', [
 	nextcloudOAuth2ApiCredentialSchema,
 ]);
 
+export type NextcloudBasicCredentialBag = {
+	baseUrl: string;
+	username: string;
+	appPassword: string;
+};
+
 export function parseNextcloudCredential(
 	credentialName: NextcloudCredentialName,
 	raw: unknown,
 ): NextcloudCredentialData {
-	try {
-		const input = isPlainObject(raw) ? { ...raw, credentialName } : { credentialName };
-		const parsed = nextcloudCredentialSchema.parse(input);
+	const input = isPlainObject(raw) ? { ...raw, credentialName } : { credentialName };
+	const result = nextcloudCredentialSchema.safeParse(input);
+	if (!result.success) {
+		throwParseError(result.error, 'Invalid Nextcloud credentials');
+	}
 
-		if (parsed.credentialName === 'nextcloudApi') {
-			return {
-				authentication: 'basicAuth',
-				credentialName: parsed.credentialName,
-				baseUrl: parsed.baseUrl,
-				username: parsed.username,
-				appPassword: parsed.appPassword,
-			};
-		}
-
+	const parsed = result.data;
+	if (parsed.credentialName === 'nextcloudApi') {
 		return {
-			authentication: 'oAuth2',
+			authentication: 'basicAuth',
 			credentialName: parsed.credentialName,
 			baseUrl: parsed.baseUrl,
 			username: parsed.username,
-			clientSecret: parsed.clientSecret,
-			accessToken: parsed.oauthTokenData.accessToken,
-			refreshToken: parsed.oauthTokenData.refreshToken,
+			appPassword: parsed.appPassword,
 		};
-	} catch (error) {
-		throwParseError(error, 'Invalid Nextcloud credentials');
 	}
+
+	return {
+		authentication: 'oAuth2',
+		credentialName: parsed.credentialName,
+		baseUrl: parsed.baseUrl,
+		username: parsed.username,
+		clientSecret: parsed.clientSecret,
+		accessToken: parsed.oauthTokenData.accessToken,
+		refreshToken: parsed.oauthTokenData.refreshToken,
+	};
+}
+
+export function parseBasicNextcloudCredentials(raw: unknown): NextcloudBasicCredentialBag {
+	const parsed = parseNextcloudCredential('nextcloudApi', raw);
+	if (parsed.credentialName !== 'nextcloudApi') {
+		throw new Error('Invalid Nextcloud credentials');
+	}
+
+	return {
+		baseUrl: parsed.baseUrl,
+		username: parsed.username,
+		appPassword: parsed.appPassword,
+	};
 }
 
 export function parseAuthenticationMode(value: unknown): NextcloudAuthenticationMode {

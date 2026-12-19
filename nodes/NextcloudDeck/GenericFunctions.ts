@@ -3,11 +3,10 @@ import type { IDataObject } from 'n8n-workflow';
 import { DeckClient } from './deck.client';
 import type { DeckPickerOption } from './DeckInterface';
 import {
-	isPlainObject,
-	parseNextcloudCredentials,
-	parseRequiredNumber,
-	type NextcloudCredentialData,
-} from '../shared/parse';
+	parseBasicNextcloudCredentials,
+	type NextcloudBasicCredentialBag,
+} from '../shared/nextcloudCredentials';
+import { isPlainObject, parseRequiredNumber } from '../shared/parse';
 import type { NextcloudRequestContext } from '../shared/requestContext';
 import type { DeckCard } from './repositories/DeckCard.repository';
 import type { DeckBoard } from './repositories/DeckBoard.repository';
@@ -77,14 +76,8 @@ export function buildCardReorderUrl(
 
 export async function getCredentials(
 	context: NextcloudRequestContext,
-): Promise<NextcloudCredentialData> {
-	const credentials = parseNextcloudCredentials(await context.getCredentials('nextcloudApi'));
-
-	return {
-		baseUrl: normalizeBaseUrl(credentials.baseUrl),
-		username: credentials.username,
-		appPassword: credentials.appPassword,
-	};
+): Promise<NextcloudBasicCredentialBag> {
+	return parseBasicNextcloudCredentials(await context.getCredentials('nextcloudApi'));
 }
 
 /** Build a DeckClient that sends Deck REST calls through n8n's authenticated HTTP helper. */

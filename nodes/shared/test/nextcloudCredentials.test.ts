@@ -1,4 +1,5 @@
 import {
+	parseBasicNextcloudCredentials,
 	parseNextcloudCredential,
 	toScrubSecretsInput,
 } from '../nextcloudCredentials';
@@ -40,6 +41,20 @@ describe('nextcloudCredentials', () => {
 			clientSecret: 'client-secret',
 			accessToken: 'access-token',
 			refreshToken: 'refresh-token',
+		});
+	});
+
+	it('parses a basic-auth credential bag for suite nodes', () => {
+		expect(
+			parseBasicNextcloudCredentials({
+				baseUrl: 'https://cloud.example.com/',
+				username: 'ncuser',
+				appPassword: 'app-secret',
+			}),
+		).toEqual({
+			baseUrl: 'https://cloud.example.com',
+			username: 'ncuser',
+			appPassword: 'app-secret',
 		});
 	});
 

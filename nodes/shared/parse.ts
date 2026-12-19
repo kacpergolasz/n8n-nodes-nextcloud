@@ -168,26 +168,6 @@ export function parseBinaryBuffer(value: unknown, label = 'Response'): Buffer {
 	throw new Error(`${label} must be binary data`);
 }
 
-/**
- * Basic-auth Nextcloud API credential bag (`nextcloudApi`).
- * OAuth2-aware shared credential parsing lives in `nextcloudCredentials.ts`.
- */
-export const nextcloudCredentialSchema = z.object({
-	baseUrl: z.string().min(1, 'Base URL is required'),
-	username: z.string().min(1, 'Username is required'),
-	appPassword: z.string().min(1, 'App password is required'),
-});
-
-export type NextcloudCredentialData = z.infer<typeof nextcloudCredentialSchema>;
-
-export function parseNextcloudCredentials(raw: unknown): NextcloudCredentialData {
-	try {
-		return nextcloudCredentialSchema.parse(raw);
-	} catch (error) {
-		throwParseError(error, 'Invalid Nextcloud credentials');
-	}
-}
-
 const nodeApiErrorPayloadSchema = z.object({
 	message: z.string(),
 	httpCode: z.union([z.string(), z.number()]).optional(),

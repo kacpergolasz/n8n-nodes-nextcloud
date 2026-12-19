@@ -1,35 +1,8 @@
 import {
 	nodeApiErrorPayload,
 	parseLocatorParamValue,
-	parseNextcloudCredentials,
 	parsePositiveInt,
 } from '../parse';
-
-describe('parseNextcloudCredentials', () => {
-	it('accepts a valid basic-auth credential bag', () => {
-		expect(
-			parseNextcloudCredentials({
-				baseUrl: 'https://cloud.example.com',
-				username: 'alice',
-				appPassword: 'secret',
-			}),
-		).toEqual({
-			baseUrl: 'https://cloud.example.com',
-			username: 'alice',
-			appPassword: 'secret',
-		});
-	});
-
-	it('rejects missing fields with a user-facing message', () => {
-		expect(() =>
-			parseNextcloudCredentials({
-				baseUrl: 'https://cloud.example.com',
-				username: '',
-				appPassword: 'secret',
-			}),
-		).toThrow('Username is required');
-	});
-});
 
 describe('nodeApiErrorPayload', () => {
 	it('builds a JsonObject-compatible payload without casts', () => {
