@@ -1,3 +1,5 @@
 import { config } from '@n8n/node-cli/eslint';
 
-export default config;
+import { e2eOverrides } from './eslint.e2e.mjs';
+
+export default [...config, e2eOverrides];

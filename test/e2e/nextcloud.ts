@@ -1,0 +1,105 @@
+import { execFileSync } from 'node:child_process';
+
+import { Session } from './http';
+
+export const COMPOSE_FILE = new URL('./compose.yml', import.meta.url).pathname;
+
+export function compose(...args: string[]): string {
+	return execFileSync('docker', ['compose', '-f', COMPOSE_FILE, ...args], {
+		encoding: 'utf8',
+		stdio: ['ignore', 'pipe', 'inherit'],
+	});
+}
+
+export function occ(...args: string[]): string {
+	return compose('exec', '-T', '-u', 'www-data', 'nextcloud', 'php', 'occ', ...args);
+}
+
+export interface OAuthClient {
+	clientId: string;
+	clientSecret: string;
+}
+
+/** Registers an OAuth2 client via occ; no UI involved. */
+export function addOAuthClient(name: string, redirectUri: string): OAuthClient {
+	return JSON.parse(occ('oauth2:add-client', name, redirectUri, '--output=json')) as OAuthClient;
+}
+
+function requestToken(html: string): string {
+	const match = /data-requesttoken="([^"]+)"/.exec(html);
+	if (!match) throw new Error('Nextcloud page carries no requesttoken');
+	return match[1];
+}
+
+/** Nextcloud ships page state as base64 JSON in hidden inputs. */
+function initialState<T>(html: string, key: string): T {
+	const match = new RegExp(`id="initial-state-core-${key}"[^>]*value="([^"]+)"`).exec(html);
+	if (!match) throw new Error(`no initial state "${key}" on the page`);
+	return JSON.parse(Buffer.from(match[1], 'base64').toString('utf8')) as T;
+}
+
+const path = (url: string) => url.replace(/^https?:\/\/[^/]+/, '');
+
+/**
+ * Plays the browser for the OAuth2 consent screen: log in as the user, open the
+ * authorization URL, press "Grant access", and return the redirect back to n8n
+ * (the one carrying `code` and `state`).
+ * `authorizeUrl` may point at the in-network host; `publicOrigin` is where the
+ * test runner can actually reach Nextcloud.
+ */
+export async function grantConsent(
+	authorizeUrl: string,
+	publicOrigin: string,
+	user: string,
+	password: string,
+): Promise<string> {
+	const nc = new Session(publicOrigin);
+	// Nextcloud rejects form posts that lack same-origin headers; a browser always sends them.
+	const sameOrigin = { origin: publicOrigin, referer: `${publicOrigin}/login` };
+	const form = { 'content-type': 'application/x-www-form-urlencoded', ...sameOrigin };
+
+	const loginPage = await (await nc.request('/login')).text();
+	const login = await nc.request('/login', {
+		method: 'POST',
+		headers: form,
+		body: new URLSearchParams({
+			user,
+			password,
+			timezone: 'UTC',
+			timezone_offset: '0',
+			requesttoken: requestToken(loginPage),
+		}),
+	});
+	if (!login.headers.get('location')?.includes('/apps/')) {
+		throw new Error(`Nextcloud login failed: ${login.status} -> ${login.headers.get('location')}`);
+	}
+
+	// authorize -> 303 -> /login/flow (the consent page)
+	const url = new URL(authorizeUrl);
+	const authorize = await nc.request(`${url.pathname}${url.search}`);
+	const flowUrl = authorize.headers.get('location');
+	if (!flowUrl) throw new Error(`authorize gave no redirect (${authorize.status})`);
+	const flowPage = await (await nc.request(path(flowUrl))).text();
+	const flow = initialState<{
+		stateToken: string;
+		clientIdentifier: string;
+		providedRedirectUri: string;
+	}>(flowPage, 'loginFlowAuth');
+
+	// "Grant access"
+	const granted = await nc.request('/login/flow', {
+		method: 'POST',
+		headers: form,
+		body: new URLSearchParams({
+			stateToken: flow.stateToken,
+			clientIdentifier: flow.clientIdentifier,
+			providedRedirectUri: flow.providedRedirectUri,
+			requesttoken: requestToken(flowPage),
+		}),
+	});
+	const location = granted.headers.get('location');
+	if (!location?.includes('code=')) {
+		throw new Error(`grant gave no code redirect (${granted.status}): ${location}`);
+	}
+	return location;
+}
