@@ -5,6 +5,7 @@ import { getCredentials, loadBoards } from '../GenericFunctions';
 import { nodeApiErrorPayload } from '../../shared/parse';
 import { formatDeckAccessErrorMessage, getHttpStatusCode } from '../shared/httpStatus';
 import { scrubErrorMessage } from '../shared/scrubSecrets';
+import type { ScrubSecretsInput } from '../shared/scrubSecrets';
 
 export async function getBoards(this: ILoadOptionsFunctions): Promise<INodeListSearchResult> {
 	try {
@@ -13,7 +14,7 @@ export async function getBoards(this: ILoadOptionsFunctions): Promise<INodeListS
 			results: boards.map((board) => ({ name: board.name, value: board.value })),
 		};
 	} catch (error) {
-		let secrets = {};
+		let secrets: ScrubSecretsInput | undefined;
 		try {
 			secrets = await getCredentials(this);
 		} catch {

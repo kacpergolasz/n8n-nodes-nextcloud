@@ -1,19 +1,20 @@
 import type { IDataObject } from 'n8n-workflow';
-import { z } from 'zod';
 
 import { assertHttpMethodIsValid } from '../shared/assertHttpMethodIsValid';
 import type { NextcloudHttpMethod } from '../shared/assertHttpMethodIsValid';
 import {
-	parseNextcloudCredentials,
-	parseRequiredString,
-	throwParseError,
-} from '../shared/parse';
+	getNextcloudCredentials,
+	parseAuthenticationMode,
+	resolveCredentialName,
+} from '../shared/nextcloudCredentials';
 import type { NextcloudRequestContext } from '../shared/requestContext';
 import type {
 	NextcloudCalendarOption,
 	NextcloudCredentialData,
 	NextcloudCredentialName,
 } from './EventInterface';
+
+export { resolveCredentialName } from '../shared/nextcloudCredentials';
 
 export {
 	buildICalendarPayload,
@@ -172,62 +173,10 @@ export function parseCalendarsFromXml(xml: string): NextcloudCalendarOption[] {
 	return calendars;
 }
 
-export function resolveCredentialName(authentication: string): NextcloudCredentialName {
-	return authentication === 'oAuth2' ? 'nextcloudOAuth2Api' : 'nextcloudApi';
-}
-
-const nextcloudOAuth2CredentialSchema = z.object({
-	baseUrl: z.string().min(1, 'Base URL is required'),
-	username: z.string().min(1, 'Username is required'),
-	clientSecret: z.string().optional(),
-	oauthTokenData: z
-		.object({
-			access_token: z.string().optional(),
-			refresh_token: z.string().optional(),
-		})
-		.passthrough()
-		.optional(),
-});
-
-function parseNextcloudOAuth2Credentials(raw: unknown) {
-	try {
-		return nextcloudOAuth2CredentialSchema.parse(raw);
-	} catch (error) {
-		throwParseError(error, 'Invalid Nextcloud OAuth2 credentials');
-	}
-}
-
 export async function getCredentials(
 	context: NextcloudRequestContext,
 ): Promise<NextcloudCredentialData> {
-	const authentication = parseRequiredString(
-		context.getNodeParameter('authentication', 0, 'basicAuth'),
-		'Authentication',
-	);
-	const credentialName = resolveCredentialName(authentication);
-	const raw = await context.getCredentials(credentialName);
-
-	if (credentialName === 'nextcloudApi') {
-		const parsed = parseNextcloudCredentials(raw);
-		return {
-			baseUrl: normalizeBaseUrl(parsed.baseUrl),
-			username: parsed.username,
-			credentialName,
-			authentication: 'basicAuth',
-			appPassword: parsed.appPassword,
-		};
-	}
-
-	const oauthParsed = parseNextcloudOAuth2Credentials(raw);
-	return {
-		baseUrl: normalizeBaseUrl(oauthParsed.baseUrl),
-		username: oauthParsed.username,
-		credentialName,
-		authentication: 'oAuth2',
-		clientSecret: oauthParsed.clientSecret,
-		accessToken: oauthParsed.oauthTokenData?.access_token,
-		refreshToken: oauthParsed.oauthTokenData?.refresh_token,
-	};
+	return await getNextcloudCredentials(context);
 }
 
 export async function nextcloudRequest(
@@ -243,10 +192,7 @@ export async function nextcloudRequest(
 	const resolvedCredentialName =
 		credentialName ??
 		resolveCredentialName(
-			parseRequiredString(
-				context.getNodeParameter('authentication', 0, 'basicAuth'),
-				'Authentication',
-			),
+			parseAuthenticationMode(context.getNodeParameter('authentication', 0, 'basicAuth')),
 		);
 
 	return await context.helpers.httpRequestWithAuthentication.call(context, resolvedCredentialName, {

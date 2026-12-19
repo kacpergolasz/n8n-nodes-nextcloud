@@ -5,6 +5,7 @@ import { getCredentials, loadFeeds, resolveFolderId } from '../GenericFunctions'
 import { nodeApiErrorPayload, parseLocatorParamValue } from '../../shared/parse';
 import { formatNewsAccessErrorMessage, getHttpStatusCode } from '../shared/httpStatus';
 import { scrubErrorMessage } from '../shared/scrubSecrets';
+import type { ScrubSecretsInput } from '../shared/scrubSecrets';
 
 export async function getFeeds(this: ILoadOptionsFunctions): Promise<INodeListSearchResult> {
 	try {
@@ -18,7 +19,7 @@ export async function getFeeds(this: ILoadOptionsFunctions): Promise<INodeListSe
 			results: feeds.map((feed) => ({ name: feed.name, value: feed.value })),
 		};
 	} catch (error) {
-		let secrets = {};
+		let secrets: ScrubSecretsInput | undefined;
 		try {
 			secrets = await getCredentials(this);
 		} catch {

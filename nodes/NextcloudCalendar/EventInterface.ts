@@ -1,17 +1,10 @@
-export type NextcloudAuthenticationMode = 'basicAuth' | 'oAuth2';
-
-export type NextcloudCredentialName = 'nextcloudApi' | 'nextcloudOAuth2Api';
-
-export type NextcloudCredentialData = {
-	baseUrl: string;
-	username: string;
-	credentialName: NextcloudCredentialName;
-	authentication: NextcloudAuthenticationMode;
-	appPassword?: string;
-	accessToken?: string;
-	refreshToken?: string;
-	clientSecret?: string;
-};
+export type {
+	NextcloudAuthenticationMode,
+	NextcloudBasicCredentialData,
+	NextcloudCredentialData,
+	NextcloudCredentialName,
+	NextcloudOAuth2CredentialData,
+} from '../shared/nextcloudCredentials';
 
 export type NextcloudCalendarOption = {
 	name: string;
