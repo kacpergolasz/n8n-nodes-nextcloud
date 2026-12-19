@@ -23,6 +23,7 @@
 		"lint:fix": "n8n-node lint --fix",
 		"lint:safety": "eslint -c eslint.safety.config.mjs .",
 		"test": "vitest run",
+		"test:e2e": "vitest run --config vitest.e2e.config.mjs",
 		"release": "n8n-node release",
 		"prepublishOnly": "npm run lint:safety && n8n-node prerelease"
 	},
