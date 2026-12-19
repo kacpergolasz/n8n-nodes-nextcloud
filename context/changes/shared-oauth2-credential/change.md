@@ -3,7 +3,7 @@ change_id: shared-oauth2-credential
 title: Shared Nextcloud OAuth2 credential (proven on Calendar)
 status: implementing
 created: 2026-07-18
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 
 ## Notes
