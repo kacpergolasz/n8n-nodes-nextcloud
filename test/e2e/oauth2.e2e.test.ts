@@ -1,3 +1,4 @@
+/* eslint-disable @n8n/community-nodes/no-hardcoded-secrets -- dev-only e2e harness, never published (package files: dist) */
 import { inject } from 'vitest';
 
 import type { Session } from './http';

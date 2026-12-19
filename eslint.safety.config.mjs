@@ -1,8 +1,6 @@
 import { config } from '@n8n/node-cli/eslint';
 import tseslint from 'typescript-eslint';
 
-import { e2eOverrides } from './eslint.e2e.mjs';
-
 /**
  * Stricter overlay on top of the official `@n8n/node-cli` ESLint config.
  * Does not replace `eslint.config.mjs` (Cloud `n8n.strict` stays on the default).
@@ -17,7 +15,6 @@ import { e2eOverrides } from './eslint.e2e.mjs';
  */
 export default [
 	...config,
-	e2eOverrides,
 	{
 		files: ['nodes/**/*.ts', 'credentials/**/*.ts'],
 		ignores: ['**/*.test.ts', '**/test/**', '**/__tests__/**'],

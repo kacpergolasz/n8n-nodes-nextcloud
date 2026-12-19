@@ -1,3 +1,4 @@
+/* eslint-disable @n8n/community-nodes/no-restricted-globals -- dev-only e2e harness, never published (package files: dist) */
 import type { TestProject } from 'vitest/node';
 
 import { ensureOwner } from './n8n';
