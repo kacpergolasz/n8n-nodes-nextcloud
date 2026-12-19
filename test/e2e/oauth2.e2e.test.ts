@@ -1,7 +1,7 @@
 /* eslint-disable @n8n/community-nodes/no-hardcoded-secrets -- dev-only e2e harness, never published (package files: dist) */
 import { inject } from 'vitest';
 
-import type { Session } from './http';
+import { type Session, waitFor } from './http';
 import {
 	callWebhook,
 	createAndPublish,
@@ -13,7 +13,13 @@ import {
 	latestExecution,
 	login,
 } from './n8n';
-import { addOAuthClient, grantConsent } from './nextcloud';
+import {
+	addOAuthClient,
+	deleteOAuthClient,
+	grantConsent,
+	type OAuthClient,
+	revokeTokens,
+} from './nextcloud';
 
 /**
  * Live verification of the shared OAuth2 credential (plan rows 3.2-3.6 of
@@ -155,6 +161,8 @@ describe('Nextcloud Calendar with the OAuth2 credential (live n8n + Nextcloud)',
 	let apiKey: string;
 	let oauth: Credential;
 	let basic: Credential;
+	let client: OAuthClient;
+	let accessToken: string;
 	/** Client secret, access token, refresh token: filled in by the consent step. */
 	let secrets: string[] = [];
 
@@ -184,7 +192,7 @@ describe('Nextcloud Calendar with the OAuth2 credential (live n8n + Nextcloud)',
 		n8n = await login(n8nUrl);
 		apiKey = await createApiKey(n8n);
 
-		const client = addOAuthClient(`e2e-${runId}`, REDIRECT_URI);
+		client = addOAuthClient(`e2e-${runId}`, REDIRECT_URI);
 		const create = async (type: string, name: string, data: Record<string, unknown>) =>
 			(await n8n.json<{ data: Credential }>('/rest/credentials', 'POST', { name, type, data }))
 				.data;
@@ -227,6 +235,7 @@ describe('Nextcloud Calendar with the OAuth2 credential (live n8n + Nextcloud)',
 
 			// The REST API redacts the token, so read it where n8n keeps it.
 			stored = exportCredentialData(oauth.id) as typeof stored;
+			accessToken = stored.oauthTokenData?.access_token ?? '';
 			secrets = [
 				stored.clientSecret,
 				stored.oauthTokenData?.access_token ?? '',
@@ -389,6 +398,51 @@ describe('Nextcloud Calendar with the OAuth2 credential (live n8n + Nextcloud)',
 		});
 
 		it('should not expose tokens or the client secret when the node fails', () => {
+			expect(leakedSecrets(result.body, JSON.stringify(result.execution))).toEqual([]);
+		});
+	});
+
+	describe('3.6 an authentication failure with OAuth2: token and client are revoked in Nextcloud', () => {
+		let revoked: number;
+		let result: RunResult;
+
+		beforeAll(async () => {
+			// Last group on purpose: this kills the access token the others rely on.
+			// The token alone is not enough: n8n would refresh it silently and succeed.
+			revoked = revokeTokens(ADMIN.user, `e2e-${runId}`);
+			deleteOAuthClient(client.id);
+			// Nextcloud caches validated tokens briefly: wait until it really answers 401.
+			await waitFor(
+				'Nextcloud to reject the revoked token',
+				async () =>
+					(
+						await fetch(`${nextcloudUrl}/remote.php/dav/`, {
+							method: 'PROPFIND',
+							headers: { authorization: `Bearer ${accessToken}` },
+						})
+					).status === 401,
+				60_000,
+				1_000,
+			);
+			const { workflow, path } = chain('oauth2-revoked', [
+				calendarNode('Get Many', 'oAuth2', oauth, { operation: 'getAll', returnAll: true }, 220),
+			]);
+			result = await run(workflow, path);
+		});
+
+		it('should have revoked the token in Nextcloud when the group starts', () => {
+			expect(revoked).toBeGreaterThan(0);
+		});
+
+		it('should fail the workflow when Nextcloud rejects the token and the refresh', () => {
+			expect(result.status).toBe(500);
+		});
+
+		it('should report the rejected OAuth request when the refresh is refused', () => {
+			expect(describeFailure(result.execution)).toMatch(/malformed|invalid|unauthori[sz]ed|401/i);
+		});
+
+		it('should not expose tokens or the client secret when the token is rejected', () => {
 			expect(leakedSecrets(result.body, JSON.stringify(result.execution))).toEqual([]);
 		});
 	});
