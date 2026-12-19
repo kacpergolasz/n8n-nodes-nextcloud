@@ -50,8 +50,8 @@
 		"@faker-js/faker": "^10.6.0",
 		"@n8n/node-cli": "*",
 		"eslint": "9.39.4",
-		"prettier": "3.10.2",
-		"release-it": "21.2.0",
+		"prettier": "3.10.3",
+		"release-it": "21.3.0",
 		"typescript": "6.0.3",
 		"vitest": "^5.1.2",
 		"zod": "^3.25.67"
