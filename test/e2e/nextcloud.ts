@@ -17,6 +17,7 @@ export function occ(...args: string[]): string {
 }
 
 export interface OAuthClient {
+	id: number;
 	clientId: string;
 	clientSecret: string;
 }
@@ -24,6 +25,25 @@ export interface OAuthClient {
 /** Registers an OAuth2 client via occ; no UI involved. */
 export function addOAuthClient(name: string, redirectUri: string): OAuthClient {
 	return JSON.parse(occ('oauth2:add-client', name, redirectUri, '--output=json')) as OAuthClient;
+}
+
+/**
+ * Revokes the app passwords an OAuth client's consent created (they carry the client's name),
+ * so the next request with that access token gets a 401. Returns how many were removed.
+ */
+export function revokeTokens(user: string, clientName: string): number {
+	const tokens = JSON.parse(occ('user:auth-tokens:list', user, '--output=json')) as Array<{
+		id: number;
+		name: string;
+	}>;
+	const mine = tokens.filter((token) => token.name === clientName);
+	for (const token of mine) occ('user:auth-tokens:delete', user, String(token.id));
+	return mine.length;
+}
+
+/** Removes the client: n8n's silent token refresh then fails as well. */
+export function deleteOAuthClient(id: number): void {
+	occ('oauth2:delete-client', String(id));
 }
 
 function requestToken(html: string): string {
