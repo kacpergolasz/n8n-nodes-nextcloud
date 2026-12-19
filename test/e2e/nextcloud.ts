@@ -1,3 +1,4 @@
+/* eslint-disable @n8n/community-nodes/no-restricted-imports, @n8n/community-nodes/no-dangerous-functions -- dev-only e2e harness, never published (package files: dist) */
 import { execFileSync } from 'node:child_process';
 
 import { Session } from './http';

@@ -1,3 +1,4 @@
+/* eslint-disable @n8n/community-nodes/require-node-api-error, @n8n/community-nodes/no-restricted-globals -- dev-only e2e harness, never published (package files: dist) */
 /** Minimal fetch wrapper with a cookie jar and manual redirect handling. */
 export class Session {
 	private readonly cookies = new Map<string, string>();
