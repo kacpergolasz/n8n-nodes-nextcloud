@@ -27,9 +27,9 @@ n8n-nodes-nextcloud-complete
 
 One shared credential works across all suite nodes. Create either (or both):
 
-| Credential | Auth | Notes |
-| --- | --- | --- |
-| **Nextcloud API** | Basic Auth (`baseUrl` / `username` / `appPassword`) | Default path; use a Nextcloud app password |
+| Credential               | Auth                                                 | Notes                                                                 |
+| ------------------------ | ---------------------------------------------------- | --------------------------------------------------------------------- |
+| **Nextcloud API**        | Basic Auth (`baseUrl` / `username` / `appPassword`)  | Default path; use a Nextcloud app password                            |
 | **Nextcloud OAuth2 API** | OAuth2 (`baseUrl` / `username` / client id & secret) | Confidential client; Nextcloud grants full account access (no scopes) |
 
 **OAuth2 support:** the **Calendar**, **Files**, **Deck** and **News** action nodes offer the **Authentication** selector (**Basic Auth** or **OAuth2**). Set it to match the credential you attach; existing workflows without the parameter keep using Basic Auth. Resource fields support **From List** and **By ID** in both modes.
@@ -55,13 +55,15 @@ The **Nextcloud Files Trigger** and **Nextcloud News Trigger** are Basic Auth on
 CalDAV events with calendar list-or-type pickers.
 
 **Event**
-- [X] Create
-- [X] Get
-- [X] Get Many
-- [X] Update
-- [X] Delete
+
+- [x] Create
+- [x] Get
+- [x] Get Many
+- [x] Update
+- [x] Delete
 
 **Trigger**
+
 - [] Event created / updated (polling)
 
 ### Files
@@ -69,54 +71,62 @@ CalDAV events with calendar list-or-type pickers.
 WebDAV files/folders and OCS shares.
 
 **File**
-- [X] Upload
-- [X] Download
-- [X] Delete
-- [X] Move
-- [X] Copy
+
+- [x] Upload
+- [x] Download
+- [x] Delete
+- [x] Move
+- [x] Copy
 
 **Folder**
-- [X] Create
-- [X] List
-- [X] Delete
-- [X] Move
-- [X] Copy
+
+- [x] Create
+- [x] List
+- [x] Delete
+- [x] Move
+- [x] Copy
 
 **Share**
-- [X] Create
-- [X] Get Many
-- [X] Update
-- [X] Delete
+
+- [x] Create
+- [x] Get Many
+- [x] Update
+- [x] Delete
 
 **Trigger**
-- [X] File / folder created or updated (polling, Depth 1)
+
+- [x] File / folder created or updated (polling, Depth 1)
 
 ### Deck
 
 Boards, stacks, and cards.
 
 **Board**
-- [X] Create
-- [X] Get
-- [X] Get Many
-- [X] Update
-- [X] Delete
+
+- [x] Create
+- [x] Get
+- [x] Get Many
+- [x] Update
+- [x] Delete
 
 **Stack**
-- [X] Create
-- [X] Get Many
+
+- [x] Create
+- [x] Get Many
 - [] Update
 - [] Delete
 
 **Card**
-- [X] Create
-- [X] Get
-- [X] Get Many
-- [X] Update
-- [X] Move
-- [X] Delete
+
+- [x] Create
+- [x] Get
+- [x] Get Many
+- [x] Update
+- [x] Move
+- [x] Delete
 
 **Trigger**
+
 - [] Card / board changed (polling)
 
 ### News
@@ -124,29 +134,33 @@ Boards, stacks, and cards.
 Nextcloud News API v1.3 (feeds, folders, items).
 
 **Feed**
-- [X] Create
-- [X] Get Many
-- [X] Rename
-- [X] Move
-- [X] Mark Read
-- [X] Get Favicon
-- [X] Delete
+
+- [x] Create
+- [x] Get Many
+- [x] Rename
+- [x] Move
+- [x] Mark Read
+- [x] Get Favicon
+- [x] Delete
 
 **Folder**
-- [X] Create
-- [X] Get Many
-- [X] Rename
-- [X] Delete
+
+- [x] Create
+- [x] Get Many
+- [x] Rename
+- [x] Delete
 
 **Item**
-- [X] Get Many
-- [X] Mark Read / Unread
-- [X] Mark Read / Unread Many
-- [X] Star / Unstar
-- [X] Star / Unstar Many
+
+- [x] Get Many
+- [x] Mark Read / Unread
+- [x] Mark Read / Unread Many
+- [x] Star / Unstar
+- [x] Star / Unstar Many
 
 **Trigger**
-- [X] New article (polling)
+
+- [x] New article (polling)
 
 ### Talk (planned)
 
@@ -170,6 +184,7 @@ Address books, contacts, and contact triggers (CardDAV).
 ## Resources
 
 - [n8n community nodes documentation](https://docs.n8n.io/integrations/#community-nodes)
+- [Pin-data fixtures](./test/fixtures/pin-data/README.md) — generate and paste node output mocks for editor testing without a live Nextcloud
 - [Nextcloud developer documentation](https://docs.nextcloud.com/server/latest/developer_manual/)
 - [Nextcloud Talk API](https://nextcloud-talk.readthedocs.io/)
 - [n8n Community Forum](https://community.n8n.io/)
