@@ -149,11 +149,11 @@ None. Fixtures are not published.
 
 #### Automated
 
-- [x] 1.1 `npm run fixtures:pin` leaves git diff empty after the first commit
-- [x] 1.2 `npm test` passes (drift, shape, Deck schema and per-factory type-equality tests)
-- [x] 1.3 `npm run lint` and `npm run lint:safety` pass
-- [x] 1.4 `npm run build` passes
-- [x] 1.5 Prettier check passes on new files
+- [x] 1.1 `npm run fixtures:pin` leaves git diff empty after the first commit — 5ae1c06
+- [x] 1.2 `npm test` passes (drift, shape, Deck schema and per-factory type-equality tests) — 5ae1c06
+- [x] 1.3 `npm run lint` and `npm run lint:safety` pass — 5ae1c06
+- [x] 1.4 `npm run build` passes — 5ae1c06
+- [x] 1.5 Prettier check passes on new files — 5ae1c06
 
 #### Manual
 
