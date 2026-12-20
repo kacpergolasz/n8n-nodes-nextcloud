@@ -1,6 +1,6 @@
-import type { NextcloudBasicCredentialBag } from '../../../shared/nextcloudCredentials';
+import type { NextcloudCredentialData } from '../../../shared/nextcloudCredentials';
 
 export interface FeedOperationContext {
 	itemIndex: number;
-	credentials: NextcloudBasicCredentialBag;
+	credentials: NextcloudCredentialData;
 }

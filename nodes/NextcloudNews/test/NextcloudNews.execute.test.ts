@@ -15,6 +15,9 @@ function createExecuteContext(params: Array<Record<string, string>>): IExecuteFu
 	return {
 		getInputData: (): INodeExecutionData[] => params.map((_, index) => ({ json: { index } })),
 		getNodeParameter: (name: string, itemIndex: number) => {
+			if (name === 'authentication') {
+				return 'basicAuth';
+			}
 			const itemParams = params[itemIndex];
 			if (itemParams === undefined) {
 				throw new Error(`Item index out of range: ${itemIndex}`);
