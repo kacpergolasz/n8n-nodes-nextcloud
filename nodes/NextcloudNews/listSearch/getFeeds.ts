@@ -2,6 +2,7 @@ import type { ILoadOptionsFunctions, INodeListSearchResult } from 'n8n-workflow'
 import { NodeApiError } from 'n8n-workflow';
 
 import { getCredentials, loadFeeds, resolveFolderId } from '../GenericFunctions';
+import { toScrubSecretsInput } from '../../shared/nextcloudCredentials';
 import { nodeApiErrorPayload, parseLocatorParamValue } from '../../shared/parse';
 import { formatNewsAccessErrorMessage, getHttpStatusCode } from '../shared/httpStatus';
 import { scrubErrorMessage } from '../shared/scrubSecrets';
@@ -21,7 +22,7 @@ export async function getFeeds(this: ILoadOptionsFunctions): Promise<INodeListSe
 	} catch (error) {
 		let secrets: ScrubSecretsInput | undefined;
 		try {
-			secrets = await getCredentials(this);
+			secrets = toScrubSecretsInput(await getCredentials(this));
 		} catch {
 			// ignore credential load failures while scrubbing
 		}

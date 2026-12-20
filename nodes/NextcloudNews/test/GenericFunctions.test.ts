@@ -145,6 +145,7 @@ describe('loadFolders mapping', () => {
 	it('maps folder ids to string picker values', async () => {
 		const { loadFolders } = await import('../GenericFunctions');
 		const context = {
+			getNodeParameter: (_name: string, _index: number, fallback?: unknown) => fallback,
 			getCredentials: async () => ({
 				baseUrl: BASE,
 				username: 'alice',
@@ -172,6 +173,7 @@ describe('loadFeeds mapping', () => {
 	it('filters feeds by folder id when provided', async () => {
 		const { loadFeeds } = await import('../GenericFunctions');
 		const context = {
+			getNodeParameter: (_name: string, _index: number, fallback?: unknown) => fallback,
 			getCredentials: async () => ({
 				baseUrl: BASE,
 				username: 'alice',

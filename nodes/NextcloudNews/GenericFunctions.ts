@@ -10,8 +10,8 @@ import type {
 	NewsPickerOption,
 } from './NewsInterface';
 import {
-	parseBasicNextcloudCredentials,
-	type NextcloudBasicCredentialBag,
+	getNextcloudCredentials,
+	type NextcloudCredentialData,
 } from '../shared/nextcloudCredentials';
 import { isPlainObject, throwParseError } from '../shared/parse';
 import type { NextcloudRequestContext } from '../shared/requestContext';
@@ -95,8 +95,8 @@ export function feedUrlHash(feedUrl: string): string {
 
 export async function getCredentials(
 	context: NextcloudRequestContext,
-): Promise<NextcloudBasicCredentialBag> {
-	return parseBasicNextcloudCredentials(await context.getCredentials('nextcloudApi'));
+): Promise<NextcloudCredentialData> {
+	return await getNextcloudCredentials(context);
 }
 
 export async function newsRequest(
@@ -109,7 +109,7 @@ export async function newsRequest(
 	const url = path.startsWith('http') ? path : `${newsApiBase(credentials.baseUrl)}${path}`;
 	const json = options.json !== false;
 
-	return await context.helpers.httpRequestWithAuthentication.call(context, 'nextcloudApi', {
+	return await context.helpers.httpRequestWithAuthentication.call(context, credentials.credentialName, {
 		method,
 		url,
 		body: options.body,

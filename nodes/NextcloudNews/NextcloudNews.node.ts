@@ -6,6 +6,7 @@ import type {
 } from 'n8n-workflow';
 import { NodeApiError, NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
 
+import { toScrubSecretsInput } from '../shared/nextcloudCredentials';
 import { getCredentials } from './GenericFunctions';
 import { nodeApiErrorPayload, parseRequiredString } from '../shared/parse';
 import { getFeeds } from './listSearch/getFeeds';
@@ -47,8 +48,44 @@ export class NextcloudNews implements INodeType {
 		},
 		inputs: [NodeConnectionTypes.Main],
 		outputs: [NodeConnectionTypes.Main],
-		credentials: [{ name: 'nextcloudApi', required: true }],
+		credentials: [
+			{
+				name: 'nextcloudApi',
+				required: true,
+				displayOptions: {
+					show: {
+						authentication: ['basicAuth'],
+					},
+				},
+			},
+			{
+				name: 'nextcloudOAuth2Api',
+				required: true,
+				displayOptions: {
+					show: {
+						authentication: ['oAuth2'],
+					},
+				},
+			},
+		],
 		properties: [
+			{
+				displayName: 'Authentication',
+				name: 'authentication',
+				type: 'options',
+				noDataExpression: true,
+				options: [
+					{
+						name: 'Basic Auth',
+						value: 'basicAuth',
+					},
+					{
+						name: 'OAuth2',
+						value: 'oAuth2',
+					},
+				],
+				default: 'basicAuth',
+			},
 			{
 				displayName: 'Resource',
 				name: 'resource',
@@ -193,10 +230,7 @@ export class NextcloudNews implements INodeType {
 				}
 			} catch (error) {
 				const statusCode = getHttpStatusCode(error);
-				const scrubbedMessage = scrubErrorMessage(error, {
-					appPassword: credentials.appPassword,
-					username: credentials.username,
-				});
+				const scrubbedMessage = scrubErrorMessage(error, toScrubSecretsInput(credentials));
 				const message = formatNewsAccessErrorMessage(statusCode, scrubbedMessage);
 
 				if (this.continueOnFail()) {
