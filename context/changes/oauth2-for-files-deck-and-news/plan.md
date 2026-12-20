@@ -277,11 +277,11 @@ Existing workflows have no `authentication` value and default to `basicAuth`: no
 
 #### Automated
 
-- [x] 3.1 News and trigger tests pass
-- [x] 3.2 Full unit suite passes
-- [x] 3.3 Lint passes
-- [x] 3.4 Safety lint passes
-- [x] 3.5 Build succeeds
+- [x] 3.1 News and trigger tests pass — 799e1ea
+- [x] 3.2 Full unit suite passes — 799e1ea
+- [x] 3.3 Lint passes — 799e1ea
+- [x] 3.4 Safety lint passes — 799e1ea
+- [x] 3.5 Build succeeds — 799e1ea
 
 ### Phase 4: Live OAuth2 verification, docs, roadmap
 
