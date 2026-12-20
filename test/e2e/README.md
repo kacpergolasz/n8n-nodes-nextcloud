@@ -21,10 +21,16 @@ n8n rate-limits logins (5/minute), so rapid re-runs against a kept stack can get
 | File                 | Role                                                                                                           |
 | -------------------- | -------------------------------------------------------------------------------------------------------------- |
 | `compose.yml`        | Pinned n8n + plain `nextcloud` image (SQLite), package mounted read-only. Default credentials: throwaway only. |
-| `globalSetup.ts`     | Starts the stack, waits until n8n is really up and has an owner, tears down afterwards.                        |
+| `globalSetup.ts`     | Starts the stack, installs the Deck and News apps, waits until n8n is really up and has an owner, tears down afterwards. |
 | `n8n.ts`             | n8n helpers: owner, API key, create/publish workflow, call webhook, read executions.                           |
 | `nextcloud.ts`       | `occ` helpers and `grantConsent`, which plays the browser for the OAuth2 consent screen.                       |
-| `oauth2.e2e.test.ts` | Plan rows 3.2-3.6 of `context/changes/shared-oauth2-credential`.                                               |
+| `oauth2.e2e.test.ts` | Plan rows 3.2-3.6 of `context/changes/shared-oauth2-credential` (Calendar).                                     |
+| `suiteBearerProbe.e2e.test.ts` | Deck and News REST bases accept an OAuth2 Bearer token.                                                |
+| `suiteOauth2.e2e.test.ts` | Files, Deck and News under OAuth2 and Basic Auth, with secret leak checks.                                  |
+
+## CI
+
+The `e2e` GitHub workflow (`.github/workflows/e2e.yml`) runs this suite on pull requests labelled `e2e` (and weekly). The first boot installs the Deck and News apps into Nextcloud with `occ`, which needs the app store to be reachable; if it is not, keep the Files e2e coverage and use the local `test/n8n-cli/` smoke workflows for Deck and News.
 
 ## Things worth knowing
 
