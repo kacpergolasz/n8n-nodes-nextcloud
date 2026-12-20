@@ -256,12 +256,12 @@ Existing workflows have no `authentication` value and default to `basicAuth`: no
 
 #### Automated
 
-- [x] 1.1 Files wiring tests pass
-- [x] 1.2 Full unit suite passes
-- [x] 1.3 Lint passes
-- [x] 1.4 Safety lint passes
-- [x] 1.5 Build succeeds
-- [ ] 1.6 Bearer probe passes in the labelled e2e workflow
+- [x] 1.1 Files wiring tests pass — 1c08520
+- [x] 1.2 Full unit suite passes — 1c08520
+- [x] 1.3 Lint passes — 1c08520
+- [x] 1.4 Safety lint passes — 1c08520
+- [x] 1.5 Build succeeds — 1c08520
+- [x] 1.6 Bearer probe passes in the labelled e2e workflow — 1c08520
 
 ### Phase 2: Deck — authentication selector and OAuth2 routing
 
