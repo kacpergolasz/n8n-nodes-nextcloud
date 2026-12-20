@@ -23,7 +23,7 @@ Give developers one package command that writes n8n pin-data fixtures (`[{ "json
 
 ## What We're NOT Doing
 
-- No JSON Schema intermediate / `ts-json-schema-generator` (provisional, PR thread Q1).
+- No JSON Schema intermediate / `ts-json-schema-generator` (decided, PR thread Q1: typed factories, keep Zod).
 - No workflow-level `pinData` import / n8n API call; paste-only (S2 follow-up if wanted).
 - No Calendar fixtures (no output entity type exists); follow-up.
 - No on-demand stdout mode beyond the generator writing files.
@@ -31,7 +31,7 @@ Give developers one package command that writes n8n pin-data fixtures (`[{ "json
 
 ## Implementation Approach
 
-Typed factory per entity in `test/fixtures/pin-data/factories.ts`: `(overrides?) => Entity`, fields filled by seeded faker, return annotated with the real entity type (`satisfies`/return type) so required-field drift breaks the build. A small generator wraps each factory result in `{ json }` and writes JSON. A Vitest test re-runs the factories and compares to committed files, and parses Deck output with the repository Zod schemas (Q1/Q6: production schemas, not re-implemented).
+Typed factory per entity in `test/fixtures/pin-data/factories.ts`: `(overrides?) => Entity`, fields filled by seeded faker. A mapped type over an entity map (`{ [K in keyof PinEntities]: Factory<PinEntities[K]> }`) forces one factory per entity key; adding an entity to the map without a factory fails the build. Each factory also gets a type-level test (Vitest `expectTypeOf`) asserting the factory's return type equals the implemented entity type, so any difference (extra, missing or changed field) fails loudly, optional fields included. Deck keeps its Zod schemas as the source of truth (`z.infer` types). A small generator wraps each factory result in `{ json }` and writes JSON. A Vitest test re-runs the factories and compares to committed files, and parses Deck output with the repository Zod schemas (Q1/Q6: production schemas, not re-implemented).
 
 ## Critical Implementation Details
 
@@ -52,7 +52,7 @@ Deliver the mechanism end to end for Deck, News and Files entities.
 
 **Intent**: One seeded-faker factory per entity, typed with the real entity type.
 
-**Contract**: `deckCard`, `deckBoard`, `deckStack`, `newsItem`, `newsFeed`, `newsFolder`, `directoryEntry`, `parsedShare`: each `(overrides?: Partial<T>) => T`. Entity types imported with `import type` from the `*Interface.ts` / repository files.
+**Contract**: `PinEntities` (entity-name → entity type map) and `Factories = { [K in keyof PinEntities]: (overrides?: Partial<PinEntities[K]>) => PinEntities[K] }`; one factory per key: `deckCard`, `deckBoard`, `deckStack`, `newsItem`, `newsFeed`, `newsFolder`, `directoryEntry`, `parsedShare`: each `(overrides?: Partial<T>) => T`. Entity types imported with `import type` from the `*Interface.ts` / repository files.
 
 #### 2. Generator and npm script
 
@@ -72,7 +72,7 @@ Deliver the mechanism end to end for Deck, News and Files entities.
 
 **File**: `test/fixtures/pin-data/pinData.test.ts`, `vitest.config.mjs`
 
-**Intent**: Include `test/fixtures/**/*.test.ts`; assert (a) committed JSON equals generator output, (b) every item has shape `{ json: object }`, (c) Deck card/board/stack fixtures parse with the real repository schemas.
+**Intent**: Include `test/fixtures/**/*.test.ts`; assert (a) committed JSON equals generator output, (b) every item has shape `{ json: object }`, (c) Deck card/board/stack fixtures parse with the real repository schemas, (d) per factory, `expectTypeOf(factory result).toEqualTypeOf<Entity>()` so type drift fails loudly (needs Vitest typecheck enabled for the file or an `expectTypeOf` run that `tsc` also covers).
 
 ### Success Criteria:
 
@@ -121,7 +121,7 @@ Make the command discoverable and document the paste flow and regeneration rules
 
 ### Unit Tests:
 
-- Committed fixtures equal factory output (drift), shape check, Deck schema parse.
+- Committed fixtures equal factory output (drift), shape check, Deck schema parse, per-factory type equality with the implemented entity type.
 
 ### Integration Tests:
 
@@ -150,7 +150,7 @@ None. Fixtures are not published.
 #### Automated
 
 - [ ] 1.1 `npm run fixtures:pin` leaves git diff empty after the first commit
-- [ ] 1.2 `npm test` passes (drift, shape and Deck schema tests)
+- [ ] 1.2 `npm test` passes (drift, shape, Deck schema and per-factory type-equality tests)
 - [ ] 1.3 `npm run lint` and `npm run lint:safety` pass
 - [ ] 1.4 `npm run build` passes
 - [ ] 1.5 Prettier check passes on new files

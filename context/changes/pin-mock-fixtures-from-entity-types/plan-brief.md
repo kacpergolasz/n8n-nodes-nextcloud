@@ -18,7 +18,7 @@ Entity types exist (News/Files interfaces, Deck Zod-inferred types); faker and z
 
 | Decision | Choice | Why | Source |
 | --- | --- | --- | --- |
-| Generation approach | Typed seeded-faker factories, no JSON Schema step (provisional — PR thread Q1) | No new dependency (Q8); type annotations catch drift at compile time | Plan |
+| Generation approach | Typed seeded-faker factories, Zod kept, no JSON Schema step (PR thread Q1, answered) | No new dependency (Q8); mapped type forces a factory per entity and a per-factory type-equality test fails loudly on drift | Plan |
 | Fixture location | Committed under `test/fixtures/pin-data/` | Pasteable without running anything; drift test keeps them honest | Plan |
 | Workflow `pinData` import | Out of scope, paste-only | Smallest slice (S1/S2) | Plan |
 | Calendar | Excluded | No output entity type exists | Plan |
@@ -44,7 +44,7 @@ Factories → generator wraps each in `{ json }` → JSON files → Vitest compa
 
 ## Open Risks & Assumptions
 
-- Q1 (approach) is open for Kacper; the alternative would add `ts-json-schema-generator`.
+- Type-equality tests rely on Vitest `expectTypeOf` being type-checked (typecheck mode or `tsc`); confirm in Phase 1.
 - Assumes Node 24 type stripping works for the script; fallback in plan.
 
 ## Success Criteria (Summary)
