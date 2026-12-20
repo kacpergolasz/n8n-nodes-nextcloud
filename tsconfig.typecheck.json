@@ -1,0 +1,11 @@
+{
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"noEmit": true,
+		"declaration": false,
+		"sourceMap": false,
+		"incremental": false
+	},
+	"include": ["test/fixtures/**/*.test.ts"],
+	"exclude": ["node_modules", "dist", "**/*.e2e.test.ts"]
+}

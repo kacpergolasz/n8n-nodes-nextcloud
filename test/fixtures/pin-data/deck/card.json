@@ -1,0 +1,50 @@
+[
+	{
+		"json": {
+			"id": 51640,
+			"title": "validus artificiose cetera spectaculum",
+			"description": "Substantia depopulo sponte enim.",
+			"stackId": 2848,
+			"type": "plain",
+			"owner": {
+				"primaryKey": "gpjtibyl",
+				"uid": "gpjtibyl",
+				"displayname": "Vicky Boehm"
+			},
+			"order": 0,
+			"archived": false,
+			"done": null,
+			"duedate": "2024-03-20T00:54:59.000Z",
+			"labels": [
+				{
+					"id": 72899,
+					"title": "stillicidium",
+					"color": "#b134fb",
+					"boardId": 57067,
+					"cardId": 51640
+				}
+			],
+			"assignedUsers": [
+				{
+					"id": 57879,
+					"participant": {
+						"primaryKey": "jxuoomxl",
+						"uid": "jxuoomxl",
+						"displayname": "Joe Boyer"
+					},
+					"cardId": 51640
+				}
+			],
+			"attachments": [],
+			"attachmentCount": 0,
+			"commentsUnread": 0,
+			"commentsCount": 0,
+			"overdue": 0,
+			"createdAt": 1710291299,
+			"lastModified": 1710291359,
+			"deletedAt": 0,
+			"lastEditor": null,
+			"ETag": "39182027-ef77-4a51-90ac-aa6a3a8b1cab"
+		}
+	}
+]
