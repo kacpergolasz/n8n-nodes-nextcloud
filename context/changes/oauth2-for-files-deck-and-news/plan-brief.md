@@ -38,7 +38,7 @@ Each app's `getCredentials` delegates to the shared resolver, which maps the nod
 
 | Phase | What it delivers | Key risk |
 | --- | --- | --- |
-| 1. Files | Selector, routing, scrubbing, `getFolders` under OAuth2 | Files helpers are shared with the Files Trigger |
+| 1. Files | Selector, routing, scrubbing, `getFolders` under OAuth2, early Bearer probe on Deck/News REST | Files helpers are shared with the Files Trigger |
 | 2. Deck | Same, including `DeckClient` | Client reads credentials itself |
 | 3. News | Same | News Trigger shares helpers |
 | 4. Live verification + docs | E2E per app, leak check, README/roadmap | Deck/News install and Bearer on their REST paths |
@@ -48,7 +48,8 @@ Each app's `getCredentials` delegates to the shared resolver, which maps the nod
 
 ## Open Risks & Assumptions
 
-- Bearer on the Deck and News REST endpoints is expected but unverified until Phase 4.
+- Bearer on the Deck and News REST endpoints is expected but unverified; the Phase 1 probe settles it before Deck/News are wired.
+- The agent session has no Docker access: e2e runs through the `e2e`-labelled PR workflow.
 - Installing Deck/News into the e2e Nextcloud needs the app store; fallback is a documented manual smoke.
 
 ## Success Criteria (Summary)
