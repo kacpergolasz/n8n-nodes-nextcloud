@@ -24,9 +24,14 @@ n8n rate-limits logins (5/minute), so rapid re-runs against a kept stack can get
 | `globalSetup.ts`     | Starts the stack, installs the Deck and News apps, waits until n8n is really up and has an owner, tears down afterwards. |
 | `n8n.ts`             | n8n helpers: owner, API key, create/publish workflow, call webhook, read executions.                           |
 | `nextcloud.ts`       | `occ` helpers and `grantConsent`, which plays the browser for the OAuth2 consent screen.                       |
-| `oauth2.e2e.test.ts` | Plan rows 3.2-3.6 of `context/changes/shared-oauth2-credential` (Calendar).                                     |
+| `oauth2.ts`          | Shared OAuth2 e2e helpers: credentials + consent, node/workflow builders, secret leak checks.                   |
+| `calendar-oauth2.e2e.test.ts` | Calendar under OAuth2 (plan rows 3.2-3.6 of `context/changes/shared-oauth2-credential`).                 |
+| `files-oauth2.e2e.test.ts` | Files under OAuth2 and Basic Auth, including the revoked-token failure leak check.                         |
+| `deck-oauth2.e2e.test.ts` | Deck under OAuth2 and Basic Auth.                                                                             |
+| `news-oauth2.e2e.test.ts` | News under OAuth2 and Basic Auth.                                                                             |
 | `suiteBearerProbe.e2e.test.ts` | Deck and News REST bases accept an OAuth2 Bearer token.                                                |
-| `suiteOauth2.e2e.test.ts` | Files, Deck and News under OAuth2 and Basic Auth, with secret leak checks.                                  |
+
+Live OAuth2 app suites follow the `{app}-oauth2.e2e.test.ts` naming convention.
 
 ## CI
 

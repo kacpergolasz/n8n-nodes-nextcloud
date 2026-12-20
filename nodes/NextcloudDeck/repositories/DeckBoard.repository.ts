@@ -22,8 +22,7 @@ const deckUserSchema = z
 		uid: z.string(),
 		displayname: z.string(),
 		type: z.union([z.literal(0), z.literal(1), z.literal(7)]).optional(),
-	})
-	.passthrough();
+	});
 
 const deckLabelSchema = z
 	.object({
@@ -34,8 +33,7 @@ const deckLabelSchema = z
 		cardId: z.union([z.coerce.number(), z.null()]),
 		lastModified: z.number().optional(),
 		ETag: z.string().optional(),
-	})
-	.passthrough();
+	});
 
 const deckAclRuleSchema = z
 	.object({
@@ -47,8 +45,7 @@ const deckAclRuleSchema = z
 		permissionShare: z.boolean(),
 		permissionManage: z.boolean(),
 		owner: z.boolean(),
-	})
-	.passthrough();
+	});
 
 const deckBoardPermissionsSchema = z
 	.object({
@@ -56,8 +53,7 @@ const deckBoardPermissionsSchema = z
 		PERMISSION_EDIT: z.boolean(),
 		PERMISSION_MANAGE: z.boolean(),
 		PERMISSION_SHARE: z.boolean(),
-	})
-	.passthrough();
+	});
 
 const deckBoardSettingsObjectSchema = z
 	.object({
@@ -65,8 +61,7 @@ const deckBoardSettingsObjectSchema = z
 		calendar: z.boolean().optional(),
 		cardDetailsInModal: z.boolean().optional(),
 		cardIdBadge: z.boolean().optional(),
-	})
-	.passthrough();
+	});
 
 /** Board create responses may return `settings` as an empty array before config is set. */
 const deckBoardSettingsSchema = z.union([deckBoardSettingsObjectSchema, z.array(z.unknown())]);
@@ -90,8 +85,7 @@ export const deckBoardSchema = z
 		stacks: z.array(z.unknown()).optional(),
 		activeSessions: z.array(z.unknown()).optional(),
 		ETag: z.string().optional(),
-	})
-	.passthrough();
+	});
 
 const deckBoardsSchema = z.array(deckBoardSchema);
 

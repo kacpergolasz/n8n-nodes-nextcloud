@@ -1,6 +1,6 @@
 import type { IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 
-import { createDeckClient, toNodeJson } from '../../GenericFunctions';
+import { createDeckClient } from '../../GenericFunctions';
 import { getBoard } from '../../repositories/DeckBoard.repository';
 import { parseRequiredNumber } from '../../../shared/parse';
 import { unwrapResult } from '../../shared/apiResponseHelpers';
@@ -18,7 +18,7 @@ export async function boardGet(
 		}),
 	);
 	return {
-		json: toNodeJson(board),
+		json: board,
 		pairedItem: { item: itemIndex },
 	};
 }

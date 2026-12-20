@@ -35,9 +35,10 @@ describe('deckCardSchema', () => {
 	});
 
 	it('accepts unknown fields from newer server versions', () => {
-		expect(deckCardSchema.parse({ ...liveCard, futureField: 'kept' })).toMatchObject({
-			futureField: 'kept',
-		});
+		const parsed = deckCardSchema.parse({ ...liveCard, futureField: 'ignored' });
+
+		expect(parsed).toMatchObject({ id: 78 });
+		expect(parsed).not.toHaveProperty('futureField');
 	});
 
 	it('accepts CardAssignment-shaped assignedUsers', () => {
