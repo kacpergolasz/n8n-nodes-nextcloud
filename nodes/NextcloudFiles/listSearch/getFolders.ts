@@ -11,6 +11,7 @@ import {
 	paginatePathListOptions,
 	setCachedPathListOptions,
 } from '../GenericFunctions';
+import { toScrubSecretsInput } from '../../shared/nextcloudCredentials';
 import { scrubErrorMessage } from '../shared/scrubSecrets';
 import type { ScrubSecretsInput } from '../shared/scrubSecrets';
 import { nodeApiErrorPayload, parseOptionalString } from '../../shared/parse';
@@ -49,7 +50,7 @@ export async function getFolders(
 	} catch (error) {
 		let secrets: ScrubSecretsInput | undefined;
 		try {
-			secrets = await getCredentials(this);
+			secrets = toScrubSecretsInput(await getCredentials(this));
 		} catch {
 			// ignore credential load failures while scrubbing
 		}

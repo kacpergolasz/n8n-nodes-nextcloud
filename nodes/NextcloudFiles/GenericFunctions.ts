@@ -4,17 +4,23 @@ import { z } from 'zod';
 import { assertHttpMethodIsValid } from '../shared/assertHttpMethodIsValid';
 import type { NextcloudHttpMethod } from '../shared/assertHttpMethodIsValid';
 import {
-	parseBasicNextcloudCredentials,
-	type NextcloudBasicCredentialBag,
+	getNextcloudCredentials,
+	parseAuthenticationMode,
+	resolveCredentialName,
 } from '../shared/nextcloudCredentials';
 import { isPlainObject } from '../shared/parse';
 import type { NextcloudRequestContext } from '../shared/requestContext';
-import type { DirectoryEntry, ParsedShare } from './FilesInterface';
+import type {
+	DirectoryEntry,
+	NextcloudCredentialData,
+	NextcloudCredentialName,
+	ParsedShare,
+} from './FilesInterface';
 import { getHttpStatusCode } from './shared/httpStatus';
 
 export type { NextcloudHttpMethod };
-
-export type NextcloudCredentialData = NextcloudBasicCredentialBag;
+export type { NextcloudCredentialData } from './FilesInterface';
+export { resolveCredentialName } from '../shared/nextcloudCredentials';
 
 const FILES_ROOT_MARKER = '/remote.php/dav/files/';
 
@@ -163,7 +169,7 @@ export function parseDirectoryListingFromMultistatus(
 export async function getCredentials(
 	context: NextcloudRequestContext,
 ): Promise<NextcloudCredentialData> {
-	return parseBasicNextcloudCredentials(await context.getCredentials('nextcloudApi'));
+	return await getNextcloudCredentials(context);
 }
 
 export async function nextcloudRequest(
@@ -173,10 +179,17 @@ export async function nextcloudRequest(
 	body?: string | Buffer | IDataObject,
 	headers?: IDataObject,
 	options?: IDataObject,
+	credentialName?: NextcloudCredentialName,
 ) {
 	assertHttpMethodIsValid(method);
 
-	return await context.helpers.httpRequestWithAuthentication.call(context, 'nextcloudApi', {
+	const resolvedCredentialName =
+		credentialName ??
+		resolveCredentialName(
+			parseAuthenticationMode(context.getNodeParameter('authentication', 0, 'basicAuth')),
+		);
+
+	return await context.helpers.httpRequestWithAuthentication.call(context, resolvedCredentialName, {
 		method: method,
 		url,
 		body,
@@ -298,6 +311,7 @@ export function buildPathListSearchCacheKey(
 	filter?: string,
 ): string {
 	return [
+		credentials.credentialName,
 		credentials.baseUrl,
 		credentials.username,
 		resource ?? '',

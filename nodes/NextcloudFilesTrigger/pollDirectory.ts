@@ -11,6 +11,7 @@ import {
 } from '../NextcloudFiles/GenericFunctions';
 import type { DirectoryEntry } from '../NextcloudFiles/FilesInterface';
 import { scrubErrorMessage } from '../NextcloudFiles/shared/scrubSecrets';
+import { toScrubSecretsInput } from '../shared/nextcloudCredentials';
 import { isPlainObject, parseLocatorParamValue, parseStringArray } from '../shared/parse';
 import { LAST_TIME_CHECKED_KEY, getLastTimeChecked } from '../shared/pollHelpers';
 import {
@@ -232,7 +233,7 @@ export async function runDirectoryPoll(
 		return handlePollListingFailure(context, {
 			isInitialized,
 			error,
-			scrubError: (err) => scrubErrorMessage(err, credentials),
+			scrubError: (err) => scrubErrorMessage(err, toScrubSecretsInput(credentials)),
 			logLabel: 'Nextcloud Files Trigger',
 			softFail: { mode: 'silent' },
 		});
