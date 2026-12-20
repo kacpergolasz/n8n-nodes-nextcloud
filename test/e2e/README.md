@@ -30,6 +30,7 @@ n8n rate-limits logins (5/minute), so rapid re-runs against a kept stack can get
 | `deck-oauth2.e2e.test.ts` | Deck under OAuth2 and Basic Auth.                                                                             |
 | `news-oauth2.e2e.test.ts` | News under OAuth2 and Basic Auth.                                                                             |
 | `suiteBearerProbe.e2e.test.ts` | Deck and News REST bases accept an OAuth2 Bearer token.                                                |
+| `action-responses.e2e.test.ts` | Records what News and Files actions answer on success (`[]`, `null`, OCS `data: []`) and runs them through the nodes. |
 
 Live OAuth2 app suites follow the `{app}-oauth2.e2e.test.ts` naming convention.
 

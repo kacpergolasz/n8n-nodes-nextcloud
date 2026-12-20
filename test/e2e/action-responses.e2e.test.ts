@@ -1,0 +1,326 @@
+/* eslint-disable @n8n/community-nodes/no-restricted-globals, @n8n/community-nodes/no-restricted-imports, no-console -- dev-only e2e harness, never published (package files: dist) */
+import { writeFileSync } from 'node:fs';
+
+import { inject } from 'vitest';
+
+import { compose, occ } from './nextcloud';
+import {
+	ADMIN,
+	appNode,
+	chain,
+	locator,
+	type OAuth2Suite,
+	type RunResult,
+	runWorkflow,
+	setupOAuth2Suite,
+} from './oauth2';
+
+/**
+ * Live check of News and Files actions whose success reply carries no entity
+ * (`[]`, `null`, `{}` or an OCS envelope with `data: []`).
+ *
+ * Part 1 records what Nextcloud really answers for each action, straight over
+ * HTTP. Part 2 runs the same actions through the built nodes in n8n and expects
+ * every one to succeed. Set E2E_EVIDENCE=<file> to save the raw replies as JSON.
+ */
+const { n8nUrl, nextcloudUrl } = inject('e2e');
+const runId = Date.now().toString(36);
+
+const NEWS_API = '/index.php/apps/news/api/v1-3';
+const OCS_SHARES = '/ocs/v2.php/apps/files_sharing/api/v1/shares';
+// .html: Nextcloud's rewrite rules route unknown extensions such as .xml to index.php (404).
+const FEED_FILE = `e2e-feed-${runId}.html`;
+
+const authHeader = `Basic ${Buffer.from(`${ADMIN.user}:${ADMIN.password}`).toString('base64')}`;
+
+type RawReply = { method: string; path: string; status: number; body: unknown };
+
+async function raw(method: string, path: string, body?: unknown): Promise<RawReply> {
+	const response = await fetch(`${nextcloudUrl}${path}`, {
+		method,
+		headers: {
+			Authorization: authHeader,
+			'OCS-APIRequest': 'true',
+			Accept: 'application/json',
+			...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+		},
+		body: body === undefined ? undefined : JSON.stringify(body),
+	});
+	const text = await response.text();
+	let parsed: unknown = text;
+	try {
+		parsed = text === '' ? '' : JSON.parse(text);
+	} catch {
+		// keep the text: WebDAV replies are not JSON
+	}
+	return { method, path, status: response.status, body: parsed };
+}
+
+function rssFeed(title: string): string {
+	const items = [1, 2, 3]
+		.map(
+			(n) =>
+				`<item><title>Item ${n}</title><link>http://localhost/e2e/${runId}/${n}</link>` +
+				`<guid>e2e-${runId}-${n}</guid><description>Item ${n}</description>` +
+				`<pubDate>Sun, 20 Dec 2026 1${n}:00:00 GMT</pubDate></item>`,
+		)
+		.join('');
+	return (
+		`<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>${title}</title>` +
+		`<link>http://localhost/</link><description>e2e</description>${items}</channel></rss>`
+	);
+}
+
+/** Serves an RSS file from the Nextcloud web root so the News app can fetch it locally. */
+function publishFeedFile(name: string, title: string): string {
+	occ('config:system:set', 'allow_local_remote_servers', '--value=true', '--type=boolean');
+	const xml = rssFeed(title).replace(/'/g, "'\\''");
+	compose('exec', '-T', 'nextcloud', 'sh', '-c', `printf '%s' '${xml}' > /var/www/html/${name}`);
+	return `http://localhost/${name}`;
+}
+
+type NewsFixture = { folderId: number; otherFolderId: number; feedId: number; itemIds: number[] };
+
+async function createNewsFixture(label: string): Promise<NewsFixture> {
+	const folder = await raw('POST', `${NEWS_API}/folders`, { name: `E2E ${label} A ${runId}` });
+	const other = await raw('POST', `${NEWS_API}/folders`, { name: `E2E ${label} B ${runId}` });
+	const folderId = (folder.body as { folders: Array<{ id: number }> }).folders[0].id;
+	const otherFolderId = (other.body as { folders: Array<{ id: number }> }).folders[0].id;
+	const feedUrl = publishFeedFile(`${label}-${FEED_FILE}`, `E2E ${label} feed ${runId}`);
+	const feed = await raw('POST', `${NEWS_API}/feeds`, { url: feedUrl, folderId });
+	if (feed.status !== 200) {
+		throw new Error(`feed create failed: ${feed.status} ${JSON.stringify(feed.body)}`);
+	}
+	const feedId = (feed.body as { feeds: Array<{ id: number }> }).feeds[0].id;
+	const items = await raw('GET', `${NEWS_API}/items?type=0&id=${feedId}&batchSize=-1&getRead=true`);
+	const itemIds = (items.body as { items: Array<{ id: number }> }).items.map((item) => item.id);
+	if (itemIds.length < 3) throw new Error(`expected 3 feed items, got ${itemIds.length}`);
+	return { folderId, otherFolderId, feedId, itemIds };
+}
+
+async function createShareFixture(label: string): Promise<{ path: string; shareId: number }> {
+	const path = `/E2E ${label} share ${runId}`;
+	const mkcol = await fetch(
+		`${nextcloudUrl}/remote.php/dav/files/${ADMIN.user}${encodeURI(path)}`,
+		{ method: 'MKCOL', headers: { Authorization: authHeader } },
+	);
+	if (mkcol.status !== 201) throw new Error(`MKCOL failed: ${mkcol.status}`);
+	const share = await raw('POST', `${OCS_SHARES}?format=json`, {
+		path,
+		shareType: 3,
+		permissions: 1,
+	});
+	const shareId = Number((share.body as { ocs: { data: { id: string } } }).ocs.data.id);
+	return { path, shareId };
+}
+
+describe('News and Files actions with entity-less replies (live n8n + Nextcloud)', () => {
+	let suite: OAuth2Suite;
+
+	beforeAll(async () => {
+		suite = await setupOAuth2Suite(n8nUrl, nextcloudUrl, 'actions', runId);
+	});
+
+	describe('what Nextcloud answers on success (raw HTTP)', () => {
+		const replies: Record<string, RawReply> = {};
+
+		beforeAll(async () => {
+			const news = await createNewsFixture('raw');
+			const share = await createShareFixture('raw');
+			const [first, second, third] = news.itemIds;
+
+			replies['folder rename'] = await raw('PUT', `${NEWS_API}/folders/${news.folderId}`, {
+				name: `E2E raw renamed ${runId}`,
+			});
+			replies['feed rename'] = await raw('POST', `${NEWS_API}/feeds/${news.feedId}/rename`, {
+				feedTitle: `E2E raw feed renamed ${runId}`,
+			});
+			replies['feed move'] = await raw('POST', `${NEWS_API}/feeds/${news.feedId}/move`, {
+				folderId: news.otherFolderId,
+			});
+			replies['item read'] = await raw('POST', `${NEWS_API}/items/${first}/read`);
+			replies['item star'] = await raw('POST', `${NEWS_API}/items/${first}/star`);
+			replies['items read multiple'] = await raw('POST', `${NEWS_API}/items/read/multiple`, {
+				itemIds: [second, third],
+			});
+			replies['feed mark read'] = await raw('POST', `${NEWS_API}/feeds/${news.feedId}/read`, {
+				newestItemId: Math.max(...news.itemIds),
+			});
+			replies['feed delete'] = await raw('DELETE', `${NEWS_API}/feeds/${news.feedId}`);
+			replies['folder delete'] = await raw('DELETE', `${NEWS_API}/folders/${news.folderId}`);
+			await raw('DELETE', `${NEWS_API}/folders/${news.otherFolderId}`);
+			replies['share delete'] = await raw('DELETE', `${OCS_SHARES}/${share.shareId}?format=json`);
+
+			if (process.env.E2E_EVIDENCE) {
+				writeFileSync(process.env.E2E_EVIDENCE, JSON.stringify(replies, null, 2));
+			}
+		});
+
+		it('should answer every action with a 2xx status', () => {
+			const statuses = Object.fromEntries(Object.entries(replies).map(([k, r]) => [k, r.status]));
+			for (const [action, status] of Object.entries(statuses)) {
+				expect(status, action).toBeGreaterThanOrEqual(200);
+				expect(status, action).toBeLessThan(300);
+			}
+		});
+
+		it('should record the reply bodies', () => {
+			const bodies = Object.fromEntries(Object.entries(replies).map(([k, r]) => [k, r.body]));
+			console.log('Nextcloud action replies:', JSON.stringify(bodies, null, 2));
+			expect(Object.keys(bodies)).toHaveLength(10);
+		});
+	});
+
+	describe('the same actions through the n8n nodes (Basic Auth)', () => {
+		let result: RunResult;
+		let share: { path: string; shareId: number };
+		const renamedFolder = `E2E node renamed ${runId}`;
+
+		beforeAll(async () => {
+			const news = await createNewsFixture('node');
+			share = await createShareFixture('node');
+			const [first, second, third] = news.itemIds;
+			const NEWS = 'CUSTOM.nextcloudNews';
+			const step = (
+				name: string,
+				type: string,
+				parameters: Record<string, unknown>,
+				index: number,
+			) => ({
+				...appNode(name, type, 'basicAuth', suite.basic, parameters, 220 * (index + 1)),
+				onError: 'continueRegularOutput',
+			});
+
+			const { workflow, path } = chain('action-replies', [
+				step(
+					'Folder rename',
+					NEWS,
+					{
+						resource: 'folder',
+						operation: 'rename',
+						folder: locator(String(news.folderId)),
+						name: renamedFolder,
+					},
+					0,
+				),
+				step(
+					'Feed rename',
+					NEWS,
+					{
+						resource: 'feed',
+						operation: 'rename',
+						feed: locator(String(news.feedId)),
+						feedTitle: `E2E node feed renamed ${runId}`,
+					},
+					1,
+				),
+				step(
+					'Feed move',
+					NEWS,
+					{
+						resource: 'feed',
+						operation: 'move',
+						feed: locator(String(news.feedId)),
+						folder: locator(String(news.otherFolderId)),
+					},
+					2,
+				),
+				step(
+					'Item mark read',
+					NEWS,
+					{
+						resource: 'item',
+						operation: 'markRead',
+						itemId: String(first),
+					},
+					3,
+				),
+				step(
+					'Item star',
+					NEWS,
+					{
+						resource: 'item',
+						operation: 'star',
+						itemId: String(first),
+					},
+					4,
+				),
+				step(
+					'Items mark read many',
+					NEWS,
+					{
+						resource: 'item',
+						operation: 'markReadMultiple',
+						itemIds: `${second},${third}`,
+					},
+					5,
+				),
+				step(
+					'Feed mark read',
+					NEWS,
+					{
+						resource: 'feed',
+						operation: 'markRead',
+						feed: locator(String(news.feedId)),
+						newestItemId: Math.max(...news.itemIds),
+					},
+					6,
+				),
+				step(
+					'Feed delete',
+					NEWS,
+					{
+						resource: 'feed',
+						operation: 'delete',
+						feed: locator(String(news.feedId)),
+					},
+					7,
+				),
+				step(
+					'Folder delete',
+					NEWS,
+					{
+						resource: 'folder',
+						operation: 'delete',
+						folder: locator(String(news.otherFolderId)),
+					},
+					8,
+				),
+				step(
+					'Share delete',
+					'CUSTOM.nextcloudFiles',
+					{
+						resource: 'share',
+						operation: 'delete',
+						shareId: String(share.shareId),
+					},
+					9,
+				),
+			]);
+			result = await runWorkflow(suite, n8nUrl, workflow, path);
+			await raw('DELETE', `${NEWS_API}/folders/${news.folderId}`);
+		});
+
+		it.each([
+			'Folder rename',
+			'Feed rename',
+			'Feed move',
+			'Item mark read',
+			'Item star',
+			'Items mark read many',
+			'Feed mark read',
+			'Feed delete',
+			'Folder delete',
+			'Share delete',
+		])('should succeed on %s', (node) => {
+			const [item] = result.out[node] ?? [];
+			expect(item, `${node} produced no output`).toBeDefined();
+			expect(item.error, `${node}: ${JSON.stringify(item.error)}`).toBeUndefined();
+		});
+
+		it('should have deleted the share on the server', async () => {
+			const reply = await raw('GET', `${OCS_SHARES}/${share.shareId}?format=json`);
+			expect(reply.status).toBe(404);
+		});
+	});
+});
