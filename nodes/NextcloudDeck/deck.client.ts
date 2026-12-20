@@ -1,5 +1,7 @@
 import type { IHttpRequestOptions } from 'n8n-workflow';
 
+import { getNextcloudCredentials } from '../shared/nextcloudCredentials';
+import type { NextcloudCredentialName } from '../shared/nextcloudCredentials';
 import { isPlainObject } from '../shared/parse';
 import type { NextcloudRequestContext } from '../shared/requestContext';
 import { getHttpStatusCode } from './shared/httpStatus';
@@ -44,28 +46,29 @@ export class DeckClient {
 	#baseUrl: string;
 	#headers: Record<string, string>;
 	#context: NextcloudRequestContext;
+	#credentialName: NextcloudCredentialName;
 
 	/** The constructor is the ONLY place where the `private` keyword is allowed. */
 	private constructor(
 		baseUrl: string,
 		defaultHeaders: Record<string, string>,
-		context: NextcloudRequestContext
+		context: NextcloudRequestContext,
+		credentialName: NextcloudCredentialName
 	) {
 		this.#baseUrl = baseUrl.replace(/\/+$/, '');
 		this.#headers = defaultHeaders;
 		this.#context = context;
+		this.#credentialName = credentialName;
 	}
 
 	/**
-	 * Factory for n8n node/listSearch paths. Reads the Deck API base URL from
-	 * the `nextcloudApi` credential on context. Auth is injected by
+	 * Factory for n8n node/listSearch paths. Resolves the active credential
+	 * (Basic Auth or OAuth2) from the node's `authentication` parameter, taking
+	 * the Deck API base URL and credential name from it. Auth is injected by
 	 * `httpRequestWithAuthentication` — do not set Authorization here.
 	 */
 	public static async fromN8nContext(context: NextcloudRequestContext): Promise<DeckClient> {
-		const { baseUrl } = await context.getCredentials('nextcloudApi');
-		if (typeof baseUrl !== 'string' || !baseUrl.trim()) {
-			throw new Error('Base URL is required');
-		}
+		const { baseUrl, credentialName } = await getNextcloudCredentials(context);
 		return new DeckClient(
 			`${baseUrl.replace(/\/+$/, '')}${DECK_API_PATH}`,
 			{
@@ -73,6 +76,7 @@ export class DeckClient {
 				'Content-Type': 'application/json',
 			},
 			context,
+			credentialName,
 		);
 	}
 
@@ -199,7 +203,7 @@ export class DeckClient {
 
 			const response = await this.#context.helpers.httpRequestWithAuthentication.call(
 				this.#context,
-				'nextcloudApi',
+				this.#credentialName,
 				options,
 			);
 			return {

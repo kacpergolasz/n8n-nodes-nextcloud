@@ -6,6 +6,7 @@ function n8nContext(
 	baseUrl = 'https://cloud.example.com',
 ): NextcloudRequestContext {
 	return {
+		getNodeParameter: (_name: string, _index: number, defaultValue?: unknown) => defaultValue,
 		getCredentials: async () => ({
 			baseUrl,
 			username: 'alice',
@@ -84,6 +85,7 @@ describe('DeckClient.fromN8nContext', () => {
 
 	it('rejects a missing credential base URL', async () => {
 		const context = {
+			getNodeParameter: (_name: string, _index: number, defaultValue?: unknown) => defaultValue,
 			getCredentials: async () => ({ username: 'alice', appPassword: 'secret' }),
 			helpers: { httpRequestWithAuthentication: vi.fn() },
 		} as never;
