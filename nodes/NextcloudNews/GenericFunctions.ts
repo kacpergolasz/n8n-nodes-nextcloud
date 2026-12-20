@@ -117,6 +117,9 @@ export async function newsRequest(
 		json,
 		encoding: options.encoding,
 		headers: {
+			// Nextcloud's CORS middleware treats requests without this header as browser
+			// sessions and demands Basic auth, which rejects OAuth2 Bearer tokens.
+			'OCS-APIRequest': 'true',
 			Accept: json ? 'application/json' : '*/*',
 			...(json ? { 'Content-Type': 'application/json' } : {}),
 			...(options.headers ?? {}),

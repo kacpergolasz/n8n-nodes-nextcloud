@@ -23,7 +23,7 @@ const deckStackSchema = z
 		lastModified: z.number(),
 		ETag: z.string().optional(),
 	})
-	.strict();
+	.passthrough();
 
 const deckStacksSchema = z.array(deckStackSchema);
 

@@ -1,7 +1,7 @@
 import type { IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 
-import { createDeckClient, normalizeDeckColor } from '../../GenericFunctions';
+import { createDeckClient, normalizeDeckColor, toNodeJson } from '../../GenericFunctions';
 import { createBoard } from '../../repositories/DeckBoard.repository';
 import { parseRequiredString, parseString } from '../../../shared/parse';
 import { unwrapResult } from '../../shared/apiResponseHelpers';
@@ -28,7 +28,7 @@ export async function boardCreate(
 		}),
 	);
 	return {
-		json: board,
+		json: toNodeJson(board),
 		pairedItem: { item: itemIndex },
 	};
 }
