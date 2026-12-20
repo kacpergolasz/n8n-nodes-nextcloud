@@ -1,7 +1,7 @@
 ---
 change_id: pin-mock-fixtures-from-entity-types
 title: Pin-mock fixtures from entity types
-status: implemented
+status: impl_reviewed
 created: 2026-12-20
 updated: 2026-12-20
 archived_at: null
