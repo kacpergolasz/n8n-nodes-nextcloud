@@ -1,10 +1,10 @@
 ---
 change_id: suite-partial-update
 title: Suite partial update
-status: impl_reviewed
+status: archived
 created: 2026-07-22
-updated: 2026-08-01
-archived_at: null
+updated: 2026-12-20
+archived_at: 2026-12-20T13:25:00Z
 ---
 
 ## Notes
