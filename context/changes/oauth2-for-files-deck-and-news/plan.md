@@ -267,11 +267,11 @@ Existing workflows have no `authentication` value and default to `basicAuth`: no
 
 #### Automated
 
-- [ ] 2.1 Deck tests pass
-- [ ] 2.2 Full unit suite passes
-- [ ] 2.3 Lint passes
-- [ ] 2.4 Safety lint passes
-- [ ] 2.5 Build succeeds
+- [x] 2.1 Deck tests pass
+- [x] 2.2 Full unit suite passes
+- [x] 2.3 Lint passes
+- [x] 2.4 Safety lint passes
+- [x] 2.5 Build succeeds
 
 ### Phase 3: News — authentication selector and OAuth2 routing
 

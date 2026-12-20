@@ -315,6 +315,7 @@ describe('loadBoards mapping', () => {
 			board(42, 'Work', 0),
 		]);
 		const context = {
+			getNodeParameter: (_name: string, _index: number, defaultValue?: unknown) => defaultValue,
 			getCredentials: async () => ({
 				baseUrl: BASE,
 				username: 'alice',
@@ -359,6 +360,7 @@ describe('loadStacks mapping', () => {
 			stack(7, 'In Progress'),
 		]);
 		const context = {
+			getNodeParameter: (_name: string, _index: number, defaultValue?: unknown) => defaultValue,
 			getCredentials: async () => ({
 				baseUrl: BASE,
 				username: 'alice',
