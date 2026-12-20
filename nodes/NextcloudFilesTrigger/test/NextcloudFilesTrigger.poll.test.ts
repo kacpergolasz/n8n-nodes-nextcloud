@@ -26,6 +26,8 @@ vi.mock('../../NextcloudFiles/GenericFunctions', async (importOriginal) => {
 });
 
 const CREDENTIALS: NextcloudCredentialData = {
+	authentication: 'basicAuth',
+	credentialName: 'nextcloudApi',
 	baseUrl: 'https://cloud.example.com',
 	username: 'alice',
 	appPassword: 'secret-token',

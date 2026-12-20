@@ -14,12 +14,13 @@ const ITEM_PARAMS: Array<Record<string, string>> = [
 function createExecuteContext(params: Array<Record<string, string>>): IExecuteFunctions {
 	return {
 		getInputData: (): INodeExecutionData[] => params.map((_, index) => ({ json: { index } })),
-		getNodeParameter: (name: string, itemIndex: number) => {
+		getNodeParameter: (name: string, itemIndex: number, defaultValue?: unknown) => {
 			const itemParams = params[itemIndex];
 			if (itemParams === undefined) {
 				throw new Error(`Item index out of range: ${itemIndex}`);
 			}
 			if (!(name in itemParams)) {
+				if (name === 'authentication') return defaultValue;
 				throw new Error(`Unexpected parameter "${name}" for item ${itemIndex}`);
 			}
 			return itemParams[name];

@@ -1,3 +1,11 @@
+export type {
+	NextcloudAuthenticationMode,
+	NextcloudBasicCredentialData,
+	NextcloudCredentialData,
+	NextcloudCredentialName,
+	NextcloudOAuth2CredentialData,
+} from '../shared/nextcloudCredentials';
+
 export type DirectoryEntry = {
 	href: string;
 	basename: string;

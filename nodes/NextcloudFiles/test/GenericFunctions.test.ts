@@ -198,6 +198,8 @@ describe('Nextcloud Files GenericFunctions', () => {
 	it('path list search cache reuses collected options across pagination offsets', () => {
 		clearPathListSearchCache();
 		const credentials = {
+			authentication: 'basicAuth' as const,
+			credentialName: 'nextcloudApi' as const,
 			baseUrl: 'https://cloud.example.com',
 			username: 'alice',
 			appPassword: 'secret',

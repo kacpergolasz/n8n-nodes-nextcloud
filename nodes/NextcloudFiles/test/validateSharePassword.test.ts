@@ -5,6 +5,8 @@ function makeContext(
 	httpRequestWithAuthentication: ReturnType<typeof vi.fn>,
 ): NextcloudRequestContext {
 	return {
+		getNodeParameter: (name: string, _index: number, defaultValue?: unknown) =>
+			name === 'authentication' ? 'basicAuth' : defaultValue,
 		getCredentials: async () => ({
 			baseUrl: 'https://cloud.example.com',
 			username: 'alice',

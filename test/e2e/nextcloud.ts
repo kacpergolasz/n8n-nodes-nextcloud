@@ -16,6 +16,20 @@ export function occ(...args: string[]): string {
 	return compose('exec', '-T', '-u', 'www-data', 'nextcloud', 'php', 'occ', ...args);
 }
 
+/** Installs (or enables) an app in the e2e Nextcloud; idempotent across kept stacks. */
+export function ensureApp(app: string): void {
+	const apps = JSON.parse(occ('app:list', '--output=json')) as {
+		enabled: Record<string, unknown>;
+		disabled: Record<string, unknown>;
+	};
+	if (app in apps.enabled) return;
+	if (app in apps.disabled) {
+		occ('app:enable', app);
+		return;
+	}
+	occ('app:install', app);
+}
+
 export interface OAuthClient {
 	id: number;
 	clientId: string;
@@ -60,6 +74,51 @@ function initialState<T>(html: string, key: string): T {
 }
 
 const path = (url: string) => url.replace(/^https?:\/\/[^/]+/, '');
+
+/**
+ * Obtains an OAuth2 access token for an app directly from Nextcloud, without n8n:
+ * registers the consent via grantConsent, then exchanges the code at the token endpoint.
+ */
+export async function getBearerToken(
+	client: OAuthClient,
+	redirectUri: string,
+	publicOrigin: string,
+	user: string,
+	password: string,
+): Promise<string> {
+	const params = new URLSearchParams({
+		response_type: 'code',
+		client_id: client.clientId,
+		redirect_uri: redirectUri,
+		state: 'e2e',
+	});
+	const redirect = await grantConsent(
+		`${publicOrigin}/apps/oauth2/authorize?${params.toString()}`,
+		publicOrigin,
+		user,
+		password,
+	);
+	const code = new URL(redirect).searchParams.get('code');
+	if (!code) throw new Error(`consent gave no code: ${redirect}`);
+
+	const token = await fetch(`${publicOrigin}/apps/oauth2/api/v1/token`, {
+		method: 'POST',
+		headers: { 'content-type': 'application/x-www-form-urlencoded' },
+		body: new URLSearchParams({
+			grant_type: 'authorization_code',
+			code,
+			redirect_uri: redirectUri,
+			client_id: client.clientId,
+			client_secret: client.clientSecret,
+		}),
+	});
+	const text = await token.text();
+	if (!token.ok) throw new Error(`token exchange failed (${token.status}): ${text.slice(0, 300)}`);
+	const parsed = JSON.parse(text) as { access_token?: string };
+	if (!parsed.access_token)
+		throw new Error(`token exchange gave no access token: ${text.slice(0, 300)}`);
+	return parsed.access_token;
+}
 
 /**
  * Plays the browser for the OAuth2 consent screen: log in as the user, open the
