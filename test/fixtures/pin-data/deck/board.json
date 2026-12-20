@@ -1,0 +1,70 @@
+[
+	{
+		"json": {
+			"id": 59768,
+			"title": "conor porro civis voro",
+			"color": "#5cdff2",
+			"owner": {
+				"primaryKey": "fijzoajm",
+				"uid": "fijzoajm",
+				"displayname": "Mrs. Sibyl Hessel"
+			},
+			"archived": false,
+			"labels": [
+				{
+					"id": 26162,
+					"title": "annus",
+					"color": "#c0da54",
+					"boardId": 59768,
+					"cardId": null
+				}
+			],
+			"acl": [
+				{
+					"id": 57396,
+					"participant": {
+						"primaryKey": "twowwqaw",
+						"uid": "twowwqaw",
+						"displayname": "Austen Jacobson DDS"
+					},
+					"type": 0,
+					"boardId": 59768,
+					"permissionEdit": true,
+					"permissionShare": false,
+					"permissionManage": false,
+					"owner": false
+				}
+			],
+			"permissions": {
+				"PERMISSION_READ": true,
+				"PERMISSION_EDIT": true,
+				"PERMISSION_MANAGE": false,
+				"PERMISSION_SHARE": false
+			},
+			"users": [
+				{
+					"primaryKey": "fijzoajm",
+					"uid": "fijzoajm",
+					"displayname": "Mrs. Sibyl Hessel"
+				},
+				{
+					"primaryKey": "sshjmjcd",
+					"uid": "sshjmjcd",
+					"displayname": "Myles O'Hara"
+				}
+			],
+			"shared": 2,
+			"deletedAt": 0,
+			"lastModified": 1701515282,
+			"settings": {
+				"notify-due": "assigned",
+				"calendar": true,
+				"cardDetailsInModal": false,
+				"cardIdBadge": true
+			},
+			"stacks": [],
+			"activeSessions": [],
+			"ETag": "7657032c-a28c-4466-af8e-24119b5bd621"
+		}
+	}
+]

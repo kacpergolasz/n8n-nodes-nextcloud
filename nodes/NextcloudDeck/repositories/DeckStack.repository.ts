@@ -12,7 +12,7 @@ import type { DeckClient } from '../deck.client';
 import { deckCardSchema } from './DeckCard.repository';
 import { parseEmpty, parseWith, type Maybe } from '../shared/apiResponseHelpers';
 
-const deckStackSchema = z
+export const deckStackSchema = z
 	.object({
 		id: z.coerce.number(),
 		title: z.string(),
