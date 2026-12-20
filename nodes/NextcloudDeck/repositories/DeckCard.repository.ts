@@ -17,8 +17,7 @@ const deckUserSchema = z
 		primaryKey: z.string(),
 		uid: z.string(),
 		displayname: z.string(),
-	})
-	.passthrough();
+	});
 
 const deckLabelSchema = z
 	.object({
@@ -27,16 +26,14 @@ const deckLabelSchema = z
 		color: z.string(),
 		boardId: z.coerce.number(),
 		cardId: z.union([z.coerce.number(), z.null()]),
-	})
-	.passthrough();
+	});
 
 const deckCardAssignmentSchema = z
 	.object({
 		id: z.coerce.number(),
 		participant: deckUserSchema,
 		cardId: z.coerce.number(),
-	})
-	.passthrough();
+	});
 
 /** GET owner is a uid string or a resolved user object. PUT owner must be a string uid. */
 const deckCardOwnerSchema = z.union([z.string(), deckUserSchema]);
@@ -66,8 +63,7 @@ export const deckCardSchema = z
 		deletedAt: z.number(),
 		lastEditor: z.union([z.string(), z.null()]).optional(),
 		ETag: z.string().optional(),
-	})
-	.passthrough();
+	});
 
 export type DeckCard = z.infer<typeof deckCardSchema>;
 export type DeckCardAssignment = z.infer<typeof deckCardAssignmentSchema>;

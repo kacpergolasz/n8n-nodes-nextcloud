@@ -53,18 +53,15 @@ describe('deckBoardSchema', () => {
 	});
 
 	it('accepts newer server keys such as teamId, shareToken and externalId', () => {
-		expect(
-			deckBoardSchema.parse({
-				...liveCreateBoard,
-				teamId: 7,
-				shareToken: 'share-token-fixture',
-				externalId: 'external-id-fixture',
-			}),
-		).toMatchObject({
+		const parsed = deckBoardSchema.parse({
+			...liveCreateBoard,
 			teamId: 7,
 			shareToken: 'share-token-fixture',
 			externalId: 'external-id-fixture',
 		});
+
+		expect(parsed).toMatchObject({ id: 12, title: 'New board' });
+		expect(parsed).not.toHaveProperty('teamId');
 	});
 
 	it('accepts populated settings objects', () => {

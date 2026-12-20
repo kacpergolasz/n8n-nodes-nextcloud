@@ -1,6 +1,6 @@
 import type { IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 
-import { createDeckClient, filterActiveBoards, toNodeJson } from '../../GenericFunctions';
+import { createDeckClient, filterActiveBoards } from '../../GenericFunctions';
 import { getBoards } from '../../repositories/DeckBoard.repository';
 import { parseRequiredBoolean, parseRequiredNumber } from '../../../shared/parse';
 import { unwrapResult } from '../../shared/apiResponseHelpers';
@@ -21,7 +21,7 @@ export async function boardGetAll(
 	);
 	const sliced = returnAll ? boards : boards.slice(0, limit);
 	return sliced.map((board) => ({
-		json: toNodeJson(board),
+		json: board,
 		pairedItem: { item: itemIndex },
 	}));
 }
