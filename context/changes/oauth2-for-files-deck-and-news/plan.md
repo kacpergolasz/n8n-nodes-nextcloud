@@ -293,4 +293,4 @@ Existing workflows have no `authentication` value and default to `basicAuth`: no
 
 #### Manual
 
-- [x] 4.4 Deck and News OAuth2 smoke only if the app store was unreachable — 831ada8
+- [x] 4.4 Deck and News OAuth2 smoke only if the app store was unreachable — n/a: app store reachable, Deck and News covered by the e2e suite (831ada8)
