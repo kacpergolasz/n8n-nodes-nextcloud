@@ -62,7 +62,7 @@ Wire the Files node (and its `getFolders` picker) for Basic or OAuth2.
 
 **Intent**: Resolve the active credential once and route every request through it.
 
-**Contract**: `getCredentials` delegates to `getNextcloudCredentials`; `NextcloudCredentialData` becomes the shared union; `nextcloudRequest` authenticates with the active credential name (read from the credential bag or resolved from the node parameter, as Calendar does) instead of the literal `'nextcloudApi'`. The `getFolders` cache key (`buildPathListSearchCacheKey`) must include the credential name so Basic and OAuth2 results never share a cache entry.
+**Contract**: `getCredentials` delegates to `getNextcloudCredentials`; `NextcloudCredentialData` becomes the shared union; `nextcloudRequest` (called with only `context`, not the credential bag) resolves the credential name from the node's `authentication` parameter via `resolveCredentialName`, exactly as Calendar's `nextcloudRequest` does, instead of the literal `'nextcloudApi'`. The `getFolders` cache key (`buildPathListSearchCacheKey`) must include the credential name so Basic and OAuth2 results never share a cache entry.
 
 #### 3. Scrub with the active mode's secrets
 
@@ -80,6 +80,14 @@ Wire the Files node (and its `getFolders` picker) for Basic or OAuth2.
 
 **Contract**: mirror `nodes/NextcloudCalendar/test/authWiring.test.ts`; exercise production helpers (profile Q1).
 
+#### 5. Early Bearer probe for Deck and News
+
+**File**: `test/e2e/` (new spec seeding Phase 4), `test/e2e/compose.yml` / `globalSetup.ts` (app install)
+
+**Intent**: Learn in Phase 1, before Deck and News are wired, whether their REST paths accept an OAuth2 Bearer token.
+
+**Contract**: install Deck and News in the e2e Nextcloud and issue one Bearer-authenticated GET to each REST base (`/index.php/apps/deck/api/v1.0/boards`, `/index.php/apps/news/api/v1-3/folders`). Docker is not available to the agent session, so this runs in CI: the `e2e` label on the Phase 1 PR starts `.github/workflows/e2e.yml`. If either path rejects Bearer, stop and raise it before Phases 2 and 3.
+
 ### Success Criteria:
 
 #### Automated Verification:
@@ -89,10 +97,7 @@ Wire the Files node (and its `getFolders` picker) for Basic or OAuth2.
 - Lint passes: `npm run lint`
 - Safety lint passes: `npm run lint:safety`
 - Build succeeds: `npm run build`
-
-#### Manual Verification:
-
-- None: live proof is automated in Phase 4.
+- Bearer probe passes in the labelled e2e workflow: `gh pr checks <pr>` (check `e2e`)
 
 ---
 
@@ -134,10 +139,6 @@ Same slice for Deck, including the REST client.
 - Safety lint passes: `npm run lint:safety`
 - Build succeeds: `npm run build`
 
-#### Manual Verification:
-
-- None: live proof is automated in Phase 4.
-
 ---
 
 ## Phase 3: News — authentication selector and OAuth2 routing
@@ -178,10 +179,6 @@ Same slice for News.
 - Safety lint passes: `npm run lint:safety`
 - Build succeeds: `npm run build`
 
-#### Manual Verification:
-
-- None: live proof is automated in Phase 4.
-
 ---
 
 ## Phase 4: Live OAuth2 verification, docs, roadmap
@@ -198,7 +195,7 @@ Prove Bearer works on the real Files, Deck and News endpoints through the e2e ha
 
 **Intent**: Run one representative operation per app under OAuth2 (Files: create folder + list via `getFolders`-backed list; Deck: create/get board; News: create/list folder), check Basic Auth is unchanged, and check no token or client secret appears in outputs or in an authentication-failure error (reuse the S-02 leak check).
 
-**Contract**: Deck and News are not in the plain `nextcloud` image; install them with `occ app:install deck` / `news` in global setup. If the app store is unreachable in the harness, keep Files automated and run Deck/News through a documented local step in `test/n8n-cli/`, listing it in the PR as a manual check.
+**Contract**: Deck and News are not in the plain `nextcloud` image; install them with `occ app:install deck` / `news` in global setup (shared with the Phase 1 probe). The agent session has no Docker access, so the suite runs through the `e2e`-labelled PR workflow. If the app store is unreachable in the harness, keep Files automated and run Deck/News through a documented local step in `test/n8n-cli/`, listing it in the PR as a manual check.
 
 #### 2. Docs
 
@@ -214,11 +211,11 @@ Prove Bearer works on the real Files, Deck and News endpoints through the e2e ha
 
 - Build and unit suite pass: `npm run build && npm test`
 - Lint and safety lint pass: `npm run lint && npm run lint:safety`
-- E2E passes locally with Docker: `npm run test:e2e`
+- E2E workflow passes on the PR labelled `e2e`: `gh pr checks <pr>` (locally: `npm run test:e2e`)
 
 #### Manual Verification:
 
-- If the app store was unreachable: a Deck and News OAuth2 smoke run per `test/n8n-cli/`
+- Deck and News OAuth2 smoke per `test/n8n-cli/` only if the app store was unreachable in the harness
 
 ---
 
@@ -264,6 +261,7 @@ Existing workflows have no `authentication` value and default to `basicAuth`: no
 - [ ] 1.3 Lint passes
 - [ ] 1.4 Safety lint passes
 - [ ] 1.5 Build succeeds
+- [ ] 1.6 Bearer probe passes in the labelled e2e workflow
 
 ### Phase 2: Deck — authentication selector and OAuth2 routing
 
@@ -291,8 +289,8 @@ Existing workflows have no `authentication` value and default to `basicAuth`: no
 
 - [ ] 4.1 Build and unit suite pass
 - [ ] 4.2 Lint and safety lint pass
-- [ ] 4.3 E2E passes locally with Docker
+- [ ] 4.3 E2E workflow passes on the PR labelled `e2e`
 
 #### Manual
 
-- [ ] 4.4 Deck and News OAuth2 smoke if the app store was unreachable
+- [ ] 4.4 Deck and News OAuth2 smoke only if the app store was unreachable
