@@ -163,9 +163,9 @@ None. Fixtures are not published.
 
 #### Automated
 
-- [x] 2.1 Prettier check passes on the docs
-- [x] 2.2 `npm test` and `npm run lint` still pass
+- [x] 2.1 Prettier check passes on the docs — 9ac7355
+- [x] 2.2 `npm test` and `npm run lint` still pass — 9ac7355
 
 #### Manual
 
-- [x] 2.3 README steps from a clean checkout reproduce the committed files with an empty git diff
+- [x] 2.3 README steps from a clean checkout reproduce the committed files with an empty git diff — 9ac7355
