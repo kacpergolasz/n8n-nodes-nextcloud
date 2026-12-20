@@ -22,6 +22,9 @@ npm ci
 npm run fixtures:pin
 ```
 
+The generator runs TypeScript directly through Node's built-in type stripping, so it
+needs Node 22.18 or newer (the repo's CI and n8n use Node 24).
+
 The command rewrites every committed fixture from the factories. Commit the
 result; `npm test` fails if the committed files drift from factory output.
 
