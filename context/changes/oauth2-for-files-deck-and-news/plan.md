@@ -287,10 +287,10 @@ Existing workflows have no `authentication` value and default to `basicAuth`: no
 
 #### Automated
 
-- [x] 4.1 Build and unit suite pass
-- [x] 4.2 Lint and safety lint pass
-- [ ] 4.3 E2E workflow passes on the PR labelled `e2e`
+- [x] 4.1 Build and unit suite pass — 831ada8
+- [x] 4.2 Lint and safety lint pass — 831ada8
+- [x] 4.3 E2E workflow passes on the PR labelled `e2e` — 831ada8
 
 #### Manual
 
-- [ ] 4.4 Deck and News OAuth2 smoke only if the app store was unreachable
+- [x] 4.4 Deck and News OAuth2 smoke only if the app store was unreachable — 831ada8
