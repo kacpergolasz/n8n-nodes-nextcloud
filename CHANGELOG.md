@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- OAuth2 support on the **Files**, **Deck** and **News** action nodes: the same **Authentication** selector as Calendar (default **Basic Auth**), credential-aware request routing, pickers, and OAuth2 error scrubbing. Triggers remain Basic Auth only (follow-up: #87).
+- Live Docker e2e coverage for Files, Deck and News: one representative operation per app under OAuth2, Basic Auth regression, and token/client-secret leak checks (including an authentication failure).
+
 ## [0.3.3]
 
 > 13 Aug 2026

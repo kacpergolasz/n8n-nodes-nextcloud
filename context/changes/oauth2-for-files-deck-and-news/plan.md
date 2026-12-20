@@ -287,8 +287,8 @@ Existing workflows have no `authentication` value and default to `basicAuth`: no
 
 #### Automated
 
-- [ ] 4.1 Build and unit suite pass
-- [ ] 4.2 Lint and safety lint pass
+- [x] 4.1 Build and unit suite pass
+- [x] 4.2 Lint and safety lint pass
 - [ ] 4.3 E2E workflow passes on the PR labelled `e2e`
 
 #### Manual

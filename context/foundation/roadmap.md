@@ -28,6 +28,7 @@ n8n lacks a complete Nextcloud suite: core only offers a thin file surface, and 
 | ID | Change ID | Outcome (user can …) | Prerequisites | PRD refs | Status |
 |---|---|---|---|---|---|
 | S-02 | shared-oauth2-credential | create and use shared OAuth2 credential across suite nodes (proven on Calendar) | S-01 | FR-002 | proposed |
+| S-15 | oauth2-for-files-deck-and-news | use the shared OAuth2 credential on Files, Deck and News action nodes | S-02 | FR-002 | proposed |
 | S-05 | nextcloud-talk | automate Nextcloud Talk | S-01 | FR-006 | proposed |
 | S-08 | suite-pagination | get consistent Get Many across Calendar/Deck/Files (+ Talk/Tasks/Contacts as they land) with News Item envelope (`{ items, nextOffset }`), including reliable Calendar CalDAV listing | S-01, S-06 | US-01, FR-001 | proposed |
 | S-09 | suite-partial-update | update Calendar/Deck/Talk/Tasks/Contacts entities with only changed fields (safe GET→whitelist-merge→PUT) | S-01, S-04 | US-01, FR-001, FR-005 | proposed |
@@ -156,6 +157,19 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Same must-have priority as Basic Auth in the PRD; sequenced immediately after the north star so quality does not leave OAuth as an afterthought.
+- **Status:** proposed
+
+### S-15: OAuth2 for Files, Deck and News
+
+- **Outcome:** user can run Files, Deck and News action nodes with the shared Nextcloud OAuth2 credential (Basic Auth unchanged, pickers and error scrubbing included).
+- **Change ID:** oauth2-for-files-deck-and-news
+- **PRD refs:** FR-002
+- **Prerequisites:** S-02
+- **Parallel with:** S-05, S-08, S-09, S-11, S-12, S-13, S-14
+- **Blockers:** —
+- **Unknowns:** —
+- **Risk:** Deck and News REST paths must accept the OAuth2 Bearer token; settled live by the e2e suite. Triggers stay Basic Auth only until follow-up #87; Talk joins when S-05 lands.
+- **Follow-ups:** #87 (OAuth2 for Files Trigger and News Trigger), S-05 (Talk).
 - **Status:** proposed
 
 ### S-03: Nextcloud Files/Drive
