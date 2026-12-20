@@ -52,6 +52,21 @@ describe('deckBoardSchema', () => {
 		});
 	});
 
+	it('accepts newer server keys such as teamId, shareToken and externalId', () => {
+		expect(
+			deckBoardSchema.parse({
+				...liveCreateBoard,
+				teamId: 7,
+				shareToken: 'share-token-fixture',
+				externalId: 'external-id-fixture',
+			}),
+		).toMatchObject({
+			teamId: 7,
+			shareToken: 'share-token-fixture',
+			externalId: 'external-id-fixture',
+		});
+	});
+
 	it('accepts populated settings objects', () => {
 		expect(
 			deckBoardSchema.parse({

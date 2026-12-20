@@ -5,6 +5,7 @@ import {
 	createDeckClient,
 	normalizeDeckColor,
 	parseBoardAdditionalFields,
+	toNodeJson,
 	type BoardUpdatePatch,
 } from '../../GenericFunctions';
 import { getBoard, updateBoard } from '../../repositories/DeckBoard.repository';
@@ -42,7 +43,7 @@ export async function boardUpdate(
 		await updateBoard(client, { boardId, ...buildBoardUpdatePayload(current, patch) }),
 	);
 	return {
-		json: board,
+		json: toNodeJson(board),
 		pairedItem: { item: itemIndex },
 	};
 }

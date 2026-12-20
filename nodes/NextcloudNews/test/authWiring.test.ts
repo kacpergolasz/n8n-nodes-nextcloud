@@ -109,6 +109,30 @@ describe('NextcloudNews credential resolution', () => {
 	});
 });
 
+describe('Nextcloud News OCS-APIRequest header', () => {
+	it('marks OAuth2 requests as API requests so Nextcloud CORS accepts bearer auth', async () => {
+		const httpRequestWithAuthentication = vi.fn(async () => ({ folders: [] }));
+		const context = {
+			getNodeParameter: vi.fn((name: string, _index: number, defaultValue?: string) =>
+				name === 'authentication' ? 'oAuth2' : defaultValue,
+			),
+			getCredentials: vi.fn(async (credentialName: string) =>
+				rawCredentialsFor(credentialName),
+			),
+			helpers: { httpRequestWithAuthentication },
+		} as unknown as IExecuteFunctions;
+
+		await newsRequest(context, 'POST', '/folders', { body: { name: 'Tech' } });
+
+		expect(httpRequestWithAuthentication).toHaveBeenCalledWith(
+			'nextcloudOAuth2Api',
+			expect.objectContaining({
+				headers: expect.objectContaining({ 'OCS-APIRequest': 'true' }),
+			}),
+		);
+	});
+});
+
 describe('Nextcloud News trigger compatibility', () => {
 	it('uses nextcloudApi when the context has no authentication parameter', async () => {
 		const httpRequestWithAuthentication = vi.fn(async () => ({ folders: [] }));

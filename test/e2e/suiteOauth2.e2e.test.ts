@@ -347,7 +347,7 @@ describe('Suite action nodes with the shared OAuth2 credential (live n8n + Nextc
 		});
 
 		it('should return the stored board when Get reads it back', () => {
-			expect(result.out['Get board'][0]).toMatchObject({
+			expect(result.out['Get board']?.[0]).toMatchObject({
 				id: result.out['Create board'][0]?.id,
 				title,
 			});
@@ -398,7 +398,7 @@ describe('Suite action nodes with the shared OAuth2 credential (live n8n + Nextc
 		});
 
 		it('should return the stored board when Get reads it back under Basic Auth', () => {
-			expect(result.out['Get board'][0]).toMatchObject({ title });
+			expect(result.out['Get board']?.[0]).toMatchObject({ title });
 		});
 	});
 
@@ -445,7 +445,7 @@ describe('Suite action nodes with the shared OAuth2 credential (live n8n + Nextc
 		});
 
 		it('should include the new folder when Get Many lists folders under OAuth2', () => {
-			expect(result.out['Get Many'].map((folder) => folder.name)).toContain(folderName);
+			expect((result.out['Get Many'] ?? []).map((folder) => folder.name)).toContain(folderName);
 		});
 
 		it('should not expose tokens or the client secret when the run is recorded', () => {
@@ -492,7 +492,7 @@ describe('Suite action nodes with the shared OAuth2 credential (live n8n + Nextc
 		});
 
 		it('should include the new folder when Get Many lists folders under Basic Auth', () => {
-			expect(result.out['Get Many'].map((folder) => folder.name)).toContain(folderName);
+			expect((result.out['Get Many'] ?? []).map((folder) => folder.name)).toContain(folderName);
 		});
 	});
 
@@ -503,6 +503,20 @@ describe('Suite action nodes with the shared OAuth2 credential (live n8n + Nextc
 		beforeAll(async () => {
 			// Last group on purpose: this kills the access token the others rely on.
 			// The token alone is not enough: n8n would refresh it silently and succeed.
+			// Re-read the stored token in case n8n refreshed it during earlier runs.
+			const current = exportCredentialData(oauth.id) as {
+				clientSecret: string;
+				oauthTokenData?: { access_token?: string; refresh_token?: string };
+			};
+			accessToken = current.oauthTokenData?.access_token ?? accessToken;
+			secrets = [
+				...new Set([
+					...secrets,
+					current.clientSecret,
+					current.oauthTokenData?.access_token ?? '',
+					current.oauthTokenData?.refresh_token ?? '',
+				]),
+			].filter(Boolean);
 			revoked = revokeTokens(ADMIN.user, clientName);
 			deleteOAuthClient(client.id);
 			// Nextcloud caches validated tokens briefly: wait until it really answers 401.
@@ -541,7 +555,7 @@ describe('Suite action nodes with the shared OAuth2 credential (live n8n + Nextc
 		});
 
 		it('should fail the workflow when Nextcloud rejects the token and the refresh', () => {
-			expect(result.status).toBe(500);
+			expect(result.status, describeFailure(result.execution)).toBe(500);
 		});
 
 		it('should report the rejected OAuth request when the refresh is refused', () => {
