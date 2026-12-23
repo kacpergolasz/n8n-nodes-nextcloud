@@ -1,7 +1,7 @@
 ---
 change_id: fix-ci-news-feed-fixture
 title: Fix CI on main — News feed pin-data factory lacks nextUpdateTime
-status: planned
+status: plan_reviewed
 created: 2026-12-23
 updated: 2026-12-23
 ---
