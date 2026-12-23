@@ -57,6 +57,8 @@ Make the factory complete, refresh fixtures, confirm green.
 
 ### Success Criteria:
 
+Node is not installed in the agent worktree, so if `npm` is unavailable locally the implementer runs these in CI (push, `gh pr checks --watch`) and fixes by log.
+
 #### Automated Verification:
 
 - Tests exit 0: `npm test`
@@ -65,10 +67,6 @@ Make the factory complete, refresh fixtures, confirm green.
 - Build passes: `npm run build`
 - Fixtures are up to date: `npm run fixtures:pin && git diff --exit-code`
 - CI checks green on the PR: `gh pr checks --watch`
-
-#### Manual Verification:
-
-- None required; all checks are automated.
 
 ---
 
