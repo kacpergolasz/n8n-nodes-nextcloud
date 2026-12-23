@@ -205,7 +205,11 @@ record the raw replies of: card reorder into the other stack, archive, unarchive
 removeLabel, assignUser then unassignUser (admin), card delete, stack delete, board clone,
 board delete, board undo_delete. Assert every recorded reply (News, Files and Deck) is 2xx and
 is acknowledged by the production `parseEmpty` (import from `nodes/shared/apiResult`), and that
-the reorder reply is a non-empty array (documents why the bug existed). Update the reply-count
+the reorder reply is a non-empty array (documents why the bug existed). Feed each body to
+`parseEmpty` the way the clients do: the e2e `raw()` helper keeps an empty body as `''`, while
+`DeckClient`/`NewsClient`/`FilesClient` map `''` to `undefined` (`deck.client.ts:211`), and the
+Files share-delete body must be the OCS `data` (as `FilesShare.repository.ts:322` unwraps it), not
+the whole envelope. Apply that mapping in one small helper in the test, not per reply. Update the reply-count
 assertion and the file's top comment to include Deck.
 
 **Contract**: `replies` map keys gain `deck …` entries; new `it('should acknowledge every
@@ -215,8 +219,9 @@ recorded reply with parseEmpty')`. Clean up the boards it creates.
 
 **File**: `test/e2e/action-responses.e2e.test.ts`
 
-**Intent**: Add a `Card move` step (resource `card`, operation `move`, destination stack,
-order 0) to the Basic Auth node chain, assert it succeeds with `moved: true`, then read the card
+**Intent**: Create a separate Deck fixture for the node run (board, two stacks, one card over raw
+REST — the raw-HTTP fixture is consumed by its deletes), add a `Card move` step (resource `card`,
+operation `move`, board, card, destination stack, order 0) to the Basic Auth node chain, assert it succeeds with `moved: true`, then read the card
 back over raw HTTP and assert its `stackId` is the destination stack.
 
 **Contract**: `it.each` list gains `'Card move'`; new `it('should have moved the card on the
@@ -235,7 +240,10 @@ server')`.
 #### Automated Verification:
 
 - Unit tests, lint, safety lint and build still pass: `npm test && npm run lint && npm run lint:safety && npm run build`
-- e2e suite passes in CI: `e2e` workflow on the phase PR (label `e2e`) — runs `npm run test:e2e`
+- e2e suite passes in CI: `e2e` workflow on the phase PR — runs `npm run test:e2e`. The workflow
+  runs only when the PR carries the `e2e` label, so the implementer adds it (`gh pr edit <pr>
+  --add-label e2e`); if the app store is unreachable and Deck cannot install, report blocked
+  per factory §7 rather than dropping the check.
 
 #### Manual Verification:
 
