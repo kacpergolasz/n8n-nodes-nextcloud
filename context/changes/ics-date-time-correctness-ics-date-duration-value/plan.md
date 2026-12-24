@@ -6,7 +6,7 @@ Replace the scattered RFC 5545 DATE / DATE-TIME string helpers in the Calendar n
 immutable value type, `IcsDateValue`, plus an event-range helper that enforces the exclusive
 end rule in one place. `patchEvent.ts`, `build.ts`, the Get projection in `ics/index.ts`, and the
 DTSTART parser in `GenericFunctions.ts` move onto it. A last phase adds `IcsDuration` so
-DURATION-only events can take Start / All Day / Timezone updates (provisional — PR thread Q1).
+DURATION-only events can take Start / All Day / Timezone updates (decided in PR thread Q1, option 1).
 
 Feature issue: #59 (parent #58, "ICS date/time correctness"). #58 orders the work: the value class
 first, then the two bugs (#60 timezone-only shift, #121 Get Many filter time) on top of it.
@@ -51,7 +51,7 @@ Constraints:
   `ics/values/eventRange.ts`, and both Create and Update call it.
 - Get / Get Many output, ICS written by Create and Update, and every error message are
   byte-identical to today for the same inputs (existing tests pass unchanged, except imports).
-- (Phase 3, provisional) A DURATION-only event can change Start, All Day or Timezone without End;
+- (Phase 3) A DURATION-only event can change Start, All Day or Timezone without End;
   `IcsDuration` parses and applies RFC 5545 `dur-value`.
 
 Verify: `npm run lint`, `npm run lint:safety`, `npm run test`, `npm run build` in CI; the grep in
@@ -241,7 +241,7 @@ remaining date assertions to `ics.values.test.ts`.
 
 ---
 
-## Phase 3: IcsDuration and DURATION-only events (provisional — PR thread Q1)
+## Phase 3: IcsDuration and DURATION-only events
 
 ### Overview
 
