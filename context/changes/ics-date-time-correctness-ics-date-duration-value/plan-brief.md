@@ -28,7 +28,7 @@ exclusive-end rule for both Create and Update. Output, stored ICS and error mess
 | --- | --- | --- |
 | Shape | Immutable class with static constructors (`fromProperty`, `fromInput`, `fromInstant`) | The issue asks for a class; matches client classes and keeps `ics/` functions thin. |
 | Location | `nodes/NextcloudCalendar/ics/values/`, not `nodes/shared/` | No second consumer yet (S3); `ics/` is the fixed RFC 5545 layer per `refactor-current-apis`. |
-| Behaviour | Byte-identical Get output, ICS and error messages | Public behaviour stays (A8); existing suites are the regression net. |
+| Behaviour | Byte-identical Get output, ICS and error messages, incl. today's utc/floating digit comparison | Public behaviour stays (A8); characterization snapshots + existing suites are the regression net. |
 | Sibling bugs | #60, #61, #121 stay out; TZID → instant added by them | Out-of-slice work is a named follow-up (S2); #58 orders them after this. |
 | PR #67 overlap | Whichever merges second ports `floatingIcsToUtc` into the class | Keeps #67's DST fix without blocking either PR. |
 | DURATION-only events | Phase 3 adds `IcsDuration` and allows Start / All Day / Timezone patches (Kacper, PR thread Q1: option 1) | The issue names duration values; a parser nobody uses would be dead code. |
@@ -52,7 +52,7 @@ leaves through `toGetOutput()`. Unchanged properties are never re-serialized.
 
 | Phase | What it delivers | Key risk |
 | --- | --- | --- |
-| 1. IcsDateValue and event range | Value type + range rule with unit tests, no callers changed | Missing a quirk of today's conversions |
+| 1. IcsDateValue and event range | Value type + range rule with unit tests; inline snapshots locking today's Create / Update / Get output; no callers changed | Missing a quirk of today's conversions |
 | 2. Migrate Calendar callers | Create / Update / Get / Get Many on the value type; old helpers deleted | Subtle output or SEQUENCE drift; rebase with PR #67 |
 | 3. IcsDuration | DURATION-only events accept Start / All Day / Timezone | New Update behaviour for DURATION-only events |
 
