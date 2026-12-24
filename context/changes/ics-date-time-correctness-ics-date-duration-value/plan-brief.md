@@ -31,13 +31,13 @@ exclusive-end rule for both Create and Update. Output, stored ICS and error mess
 | Behaviour | Byte-identical Get output, ICS and error messages | Public behaviour stays (A8); existing suites are the regression net. |
 | Sibling bugs | #60, #61, #121 stay out; TZID → instant added by them | Out-of-slice work is a named follow-up (S2); #58 orders them after this. |
 | PR #67 overlap | Whichever merges second ports `floatingIcsToUtc` into the class | Keeps #67's DST fix without blocking either PR. |
-| DURATION-only events | Phase 3 adds `IcsDuration` and allows Start / All Day / Timezone patches (provisional — PR thread Q1) | The issue names duration values; a parser nobody uses would be dead code. |
+| DURATION-only events | Phase 3 adds `IcsDuration` and allows Start / All Day / Timezone patches (Kacper, PR thread Q1: option 1) | The issue names duration values; a parser nobody uses would be dead code. |
 
 ## Scope
 
 **In scope:** `IcsDateValue`, `resolveEventRange`, migration of `patchEvent.ts`, `build.ts`,
 `ics/index.ts` projection, `parseDtStartFromIcs` / `toCalDavUtcStamp`; removal of replaced
-helpers; Phase 3 `IcsDuration` + DURATION-only Update (provisional).
+helpers; Phase 3 `IcsDuration` + DURATION-only Update.
 
 **Out of scope:** #60 timezone-only shift, #61 allDay default, #121 Get Many filter semantics,
 `nodes/shared/` extraction, RRULE / VTIMEZONE handling, `date_end` for DURATION events in Get.
@@ -54,7 +54,7 @@ leaves through `toGetOutput()`. Unchanged properties are never re-serialized.
 | --- | --- | --- |
 | 1. IcsDateValue and event range | Value type + range rule with unit tests, no callers changed | Missing a quirk of today's conversions |
 | 2. Migrate Calendar callers | Create / Update / Get / Get Many on the value type; old helpers deleted | Subtle output or SEQUENCE drift; rebase with PR #67 |
-| 3. IcsDuration (provisional, Q1) | DURATION-only events accept Start / All Day / Timezone | New behaviour; cut if Q1 says pure refactor |
+| 3. IcsDuration | DURATION-only events accept Start / All Day / Timezone | New Update behaviour for DURATION-only events |
 
 **Prerequisites:** S-09 Calendar Update path (done). **Estimated effort:** ~3 sessions.
 
