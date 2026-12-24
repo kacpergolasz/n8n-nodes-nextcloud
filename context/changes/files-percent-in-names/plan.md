@@ -42,7 +42,7 @@ Complexity: **LOW**. The fix is one pure function with one production caller (`p
 
 - Calendar href parsing. It decodes once already.
 - Decoding XML entities in `<d:href>` text (`parseTagValue`). Nextcloud/Sabre percent-encodes `&`, `<` and `>` in hrefs, so no entities show up there.
-- Migrating or re-keying existing Files Trigger snapshots (provisional — PR thread Q3).
+- Migrating or re-keying existing Files Trigger snapshots (decided — PR thread Q3, option 1).
 - Changing `buildFilesUrl`. Outbound encoding is already per-segment and correct.
 
 ## Implementation Approach
@@ -122,7 +122,7 @@ The existing cases stay green.
 
 **File**: `CHANGELOG.md`
 
-**Intent**: Add a user-facing **Fixed** entry under `[Unreleased]`: file and folder names that contain `%` now list correctly in Folder List, the folder picker and the Files Trigger. Add the upgrade note on existing trigger snapshots (provisional — PR thread Q3).
+**Intent**: Add a user-facing **Fixed** entry under `[Unreleased]`: file and folder names that contain `%` now list correctly in Folder List, the folder picker and the Files Trigger. Add the upgrade note on existing trigger snapshots (decided — PR thread Q3, option 1).
 
 ### Success Criteria:
 
@@ -189,7 +189,7 @@ Prove the fix against a real Nextcloud through a real n8n (profile Q2/Q3). Uploa
 
 ## Migration Notes
 
-Existing Files Trigger snapshots store paths that the old parser produced. For names without a valid `%XX` sequence nothing changes. A name that contains a literal valid `%XX` (`a%20b.txt`) was stored as `/a b.txt` and now lists as `/a%20b.txt`. On the first poll after upgrade the trigger emits one `fileCreated` (or `folderCreated`) for it. The stale key is dropped when the snapshot is rewritten. The trigger has no delete event, so nothing else fires. Folders that contain a `%`-followed-by-non-hex name (`100% done.txt`) could not be listed before, so no snapshot exists for them. Plan: accept this and document it in the CHANGELOG (provisional — PR thread Q3).
+Existing Files Trigger snapshots store paths that the old parser produced. For names without a valid `%XX` sequence nothing changes. A name that contains a literal valid `%XX` (`a%20b.txt`) was stored as `/a b.txt` and now lists as `/a%20b.txt`. On the first poll after upgrade the trigger emits one `fileCreated` (or `folderCreated`) for it. The stale key is dropped when the snapshot is rewritten. The trigger has no delete event, so nothing else fires. Folders that contain a `%`-followed-by-non-hex name (`100% done.txt`) could not be listed before, so no snapshot exists for them. Plan: accept this and document it in the CHANGELOG (decided — PR thread Q3, option 1).
 
 ## References
 
@@ -205,7 +205,7 @@ Existing Files Trigger snapshots store paths that the old parser produced. For n
 |---|---|---|---|
 | Q1 | Segment that is not valid percent-encoding | Keep the raw segment, do not fail the listing | Profile Q6 (resolved thread) |
 | Q2 | Test level for Folder List / Trigger regression | Through the production parser, stubbing only the n8n HTTP helper | Profile Q1 (resolved thread) |
-| Q3 | Existing trigger snapshots with literal `%XX` names | Accept one `*Created` event after upgrade, documented in CHANGELOG | provisional — PR thread Q3 |
+| Q3 | Existing trigger snapshots with literal `%XX` names | Accept one `*Created` event after upgrade, documented in CHANGELOG | Kacper — PR thread Q3 (option 1) |
 | Q4 | Live e2e coverage | Add a Phase 2 e2e case | Profile Q2/Q3 (resolved thread) |
 
 ## Progress

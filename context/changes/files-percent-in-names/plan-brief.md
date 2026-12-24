@@ -23,7 +23,7 @@ Each href segment is decoded exactly once. Folders that contain either name list
 | Decode strategy | Split the raw href, then decode each segment once; match the user segment after decoding | Decoding is idempotent only once, and encoded usernames keep matching | Plan |
 | Invalid escape in a segment (Q1) | Keep the raw segment, no throw | Tolerant inbound parsing; one odd name must not fail a listing | Profile Q6 |
 | Regression test level (Q2) | Folder List / picker / trigger through the real parser; stub only `httpRequestWithAuthentication` | Tests must exercise the production path | Profile Q1 |
-| Existing trigger snapshots with literal `%XX` names (Q3) | Accept one `*Created` event after upgrade; note it in the CHANGELOG | (provisional — PR thread Q3) | Plan |
+| Existing trigger snapshots with literal `%XX` names (Q3) | Accept one `*Created` event after upgrade; note it in the CHANGELOG | Affects only names with a literal valid `%XX`; re-seeding or re-keying would hide real changes or is lossy | Kacper (PR thread Q3, option 1) |
 | Live e2e (Q4) | Phase 2 adds an upload + list + picker e2e case | Automated checks over manual ones; the critical path gets e2e | Profile Q2/Q3 |
 
 ## Scope
@@ -48,7 +48,7 @@ Trim the raw href and find `/remote.php/dav/files/` case-insensitively. Split th
 
 ## Open Risks & Assumptions
 
-- Q3: after upgrade, trigger users with literal `%XX` names get one extra `*Created` event per such file.
+- Q3 (accepted by Kacper): after upgrade, trigger users with literal `%XX` names get one extra `*Created` event per such file.
 - Assumes Nextcloud/Sabre always percent-encodes `%` in hrefs. A raw `%` is tolerated (Q1) but only fixable on the server side.
 
 ## Success Criteria (Summary)
