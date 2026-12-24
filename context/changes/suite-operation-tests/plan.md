@@ -1,0 +1,574 @@
+# Operation Tests Through `execute` Implementation Plan
+
+## Overview
+
+Every operation of the five action/poll nodes gets a unit test that runs the node's real
+`execute()` (or `poll()`), with only `helpers.httpRequestWithAuthentication` faked. Each test
+checks the request the node sends (method, URL, headers, body) and the output it builds
+(json, binary, `pairedItem`), using two input items with different parameters. The fake
+replies are recorded from a real Nextcloud, not generated from the code's own types.
+(Feature issue #120.)
+
+## Current State Analysis
+
+- **No test runs a successful operation through `execute`.** The `*.execute.test.ts` files
+  for Deck, Files and News check only that unsupported operations dispatch per item
+  (`nodes/NextcloudDeck/test/NextcloudDeck.execute.test.ts:47`). The `authWiring` tests run
+  `execute` only to check that secrets are scrubbed on error. Calendar has no `execute` test,
+  and `getCalendars` has no test.
+- **Repository tests sit one layer too low.** They fake the client and check the arguments
+  passed to it, never the HTTP options. This is why the 2026-12-23 audit could flip
+  Calendar Delete and Files Delete to `GET` with every test still green: 1 of 16 faults
+  in `resources/` and 4 of 12 in `repositories/` were caught.
+- **Some tests check only their own canned reply.** The mock returns X and the test asserts X:
+  - Deck: `DeckBoard.repository.test.ts` createBoard (~:111), `DeckCard.repository.test.ts`
+    getCard (~:210), `DeckStack.repository.test.ts` createStack (~:260).
+  - News: `NewsFolder.repository.test.ts` getFolders/createFolder (:25, :40, :54, :69),
+    `NewsFeed.repository.test.ts` getFeeds (:49), `GenericFunctions.test.ts`
+    loadFolders/loadFeeds (:120, :148), `itemGetAll.test.ts:220`.
+  - Files: `FilesShare.repository.test.ts:85-124`, `FilesFolder.repository.test.ts:88-100`,
+    `validateSharePassword.test.ts:22-51`, which never checks the validate URL or body.
+- **The Files Trigger test never calls `poll()`.** It `vi.mock`s `loadDirectoryListing` and
+  `getCredentials` and runs one `runDirectoryPoll` on seeded state
+  (`nodes/NextcloudFilesTrigger/test/NextcloudFilesTrigger.poll.test.ts:19-26`). Nothing
+  checks that the snapshot is saved (`pollDirectory.ts:272`), so a second poll with no
+  change could emit the same change again unnoticed.
+- **All transport goes through one helper.** Deck, News and Files send everything through
+  their clients (`deck.client.ts`, `news.client.ts`, `files.client.ts`). Calendar still uses
+  `nextcloudRequest` (`nodes/NextcloudCalendar/GenericFunctions.ts:182-207`). All four end in
+  `helpers.httpRequestWithAuthentication`, so a fake of that one helper covers the full
+  production path: parameters → resource → repository/GenericFunctions → client → HTTP
+  options, and reply → parse → output.
+- **Realistic replies already have a source.** The e2e stack (`test/e2e/compose.yml`,
+  `nextcloud:35.0.4-apache`, Deck and News installed by `globalSetup.ts`) already records
+  raw News and OCS replies in `action-responses.e2e.test.ts` (`raw()`, `E2E_EVIDENCE`). No
+  raw reply is committed today. The pin-data in `test/fixtures/pin-data/` is built from
+  entity types (parsed output), so it cannot catch a wrong assumption about the API.
+- **CI on `main` is red.** A pin-data factory lacks `nextUpdateTime` (#117). The fix is
+  planned separately in PR #133.
+
+## Desired End State
+
+- Every operation in the issue's scope has at least one test that goes through `execute`
+  or `poll`:
+  - Calendar: create, get, update, delete, Get Many, and the `getCalendars` picker.
+  - Deck: board create/get/getAll/update/delete, stack create/getAll, and card
+    create/get/getAll/update/delete/move, plus the `getBoards`/`getStacks` pickers.
+  - Files: file upload/download/copy/move/delete, folder create/list/copy/move/delete, and
+    share create/getAll/update/delete, plus the `getFolders` picker.
+  - News: folder create/getAll/rename/delete, feed create/getAll/delete/move/rename/markRead/
+    favicon, item getAll, and the 8 item mark actions, plus the `getFeeds`/`getFolders`
+    pickers.
+  - Files Trigger: two consecutive polls, the first with a change and the second without.
+- Each test:
+  - uses ≥ 2 input items with different parameters;
+  - asserts every request in order (method, URL, headers, body);
+  - asserts every output item (json, binary metadata where relevant, `pairedItem`).
+- Replies come from committed raw fixtures recorded against the e2e Nextcloud
+  (`test/fixtures/replies/`), with a documented way to re-record them.
+- The canned-reply-only tests listed above are deleted or rewritten to check the request.
+- A hand-made fault in any operation's method, URL, header, body or item index fails at
+  least one test. Each phase checks this with a list of injected faults recorded in its PR.
+- `npm test`, `npm run lint`, `npm run lint:safety` and `npm run build` pass.
+
+### Key Discoveries:
+
+- **Test helpers outside the build.** `tsconfig.json` excludes `nodes/**/test/**` and
+  `eslint.safety.config.mjs:20` ignores `**/test/**`. A non-test helper in
+  `nodes/shared/test/` is therefore never built or published.
+- **Options objects are not uniform.** The request options differ per client:
+  - Deck: `{method,url,headers,json:true[,body]}`.
+  - News: also sends an `encoding` key, often `undefined`.
+  - Files: also sends `encoding` and `ignoreHttpStatusErrors`.
+  - Calendar: always sends a `body` key plus `returnFullResponse:false`.
+
+  Assert method/url/headers/body exactly and ignore the transport-only keys. The exceptions
+  are the binary downloads (`encoding:'arraybuffer'`, `json:false`), which the tests must pin.
+- **Two `getNodeParameter` conventions.** Credentials are read with
+  `getNodeParameter('authentication', 0, 'basicAuth')` on every client creation. Locators are
+  read with `{extractValue:true}` (`nodes/*/resources/shared/resolveInput.ts`). The fake
+  parameter reader must return the default for `authentication` and unwrap `{mode,value}`
+  when `extractValue` is set.
+- **Helpers beyond HTTP.** Binary operations also call `helpers.prepareBinaryData` (Files
+  download, News favicon) or `helpers.getBinaryDataBuffer` plus `items[i].binary` (Files
+  upload). These are n8n's own binary helpers, not Nextcloud I/O. The harness supplies
+  simple recording versions of them. The issue's "only `httpRequestWithAuthentication`
+  faked" means no project module is mocked.
+- **Calendar output is not deterministic.** Its ids come from `Date.now()`, and the UID and
+  DTSTAMP are set at `nodes/NextcloudCalendar/ics/build.ts:23,30`. Calendar tests need
+  `vi.useFakeTimers()` with a fixed system time.
+- **Recorded hrefs name the user.** They are host-relative with the e2e user
+  (`/remote.php/dav/files/admin/…`, `/remote.php/dav/calendars/admin/…`). The harness
+  credentials must use `username: 'admin'` and a fixed `baseUrl`.
+- **Known bugs these tests will hit**, with the code that causes each:
+  - #118 Deck Card Move: the reorder reply is a card list and `parseEmpty` rejects it
+    (`DeckCard.repository.ts:254`, `shared/apiResult.ts:26-31`).
+  - #122 Deck empty Get Many reports "not supported" (`NextcloudDeck.node.ts:188-194`).
+  - #119 a `%` in a Files name breaks decoding (`NextcloudFiles/shared/filesPaths.ts:65-93`).
+  - #121 Calendar Get Many filters on the wrong DTSTART
+    (`NextcloudCalendar/GenericFunctions.ts:355-374`).
+  - #123 News Oldest First `nextOffset` (`NextcloudNews/resources/item/getAll.ts:24-33`).
+
+## What We're NOT Doing
+
+- **No production code changes.** A bug a new test exposes goes to its own issue. The five
+  known ones already have issues (PR thread Q3, resolved by profile S2).
+- **No mutation-testing tool** such as Stryker: no new dependency (profile Q8, S3). Fault
+  injection is a scripted manual step per phase (PR thread Q4).
+- **The News Trigger is out of scope.** The issue does not list it, and it already has a
+  949-line poll test.
+- **Error paths for every operation are out of scope.** Only the existing error-scrubbing
+  tests stay. A per-operation 4xx/5xx matrix is a possible follow-up.
+- **No change to the e2e suite's assertions.** The recording only adds an opt-in mode.
+- **Pin-data factories stay as they are.** They serve the editor pin-data feature, not
+  these tests.
+- **No migration of Calendar to a client/repository layer.** That is `refactor-current-apis`
+  Phase 3. These tests are written to survive it.
+
+## Implementation Approach
+
+1. Build one shared harness first and prove it on one node (Deck), as the issue suggests.
+2. Add one phase per remaining node. Each phase records its replies, writes the operation
+   tests, deletes or rewrites that node's canned-reply tests, and runs a fault-injection
+   check.
+3. Files Trigger joins the Files phase, because it reuses the Files PROPFIND fixtures and
+   client.
+4. Calendar goes last, so the pattern is settled before the node with the oddest transport.
+
+**Reply fixtures** are recorded from the e2e Nextcloud 35.0.4 by an opt-in recording test
+(`RECORD_REPLIES=1`) and committed as raw bodies (decided, PR thread Q1). The agent host has no
+Docker access, so recording runs in the GitHub `E2E` workflow and the fixtures come back as a
+run artifact (see Phase 1 §2). A fixture is
+the HTTP reply body exactly as `httpRequestWithAuthentication` would hand it to the client:
+parsed JSON for `json:true` requests, a string for XML/ICS, and bytes for binary. Volatile
+values (ids, etags, timestamps) stay as recorded. Tests take ids from the fixture rather
+than hard-coding them.
+
+**Known-bug cases** are written as the correct expectation and marked `it.fails`, with the
+issue number in the title (provisional, PR thread Q2). They pass today because they fail.
+They break, loudly, the day the fix lands, and the fixer then turns them into plain `it`.
+
+## Critical Implementation Details
+
+- **Harness contract.** Later phases depend on it, so its signature is fixed here:
+
+  ```ts
+  // nodes/shared/test/executeHarness.ts
+  type FakeReply = unknown | Error;        // Error → the fake rejects (for error paths)
+  interface HarnessInput {
+    items: Array<{ params: Record<string, unknown>; binary?: Record<string, IBinaryData> }>;
+    replies: FakeReply[];                 // consumed in call order; extra calls fail the test
+    staticData?: IDataObject;             // poll() only
+    mode?: 'manual' | 'trigger';
+  }
+  runExecute(node: INodeType, input: HarnessInput): Promise<{
+    output: INodeExecutionData[][];
+    requests: Array<{ credentialName: string; method; url; headers; body; options }>;
+    binaryCalls: Array<{ fileName?: string; mimeType?: string; buffer: Buffer }>;
+  }>;
+  runPoll(node: INodeType, input: HarnessInput): Promise<{ output; requests; staticData }>;
+  runListSearch(fn, input): Promise<{ result; requests }>;
+  loadReply(app: 'deck'|'news'|'files'|'calendar', name: string): unknown; // reads test/fixtures/replies
+  ```
+
+  - **Unexpected calls fail.** A request beyond the queued replies throws, and an
+    unconsumed reply fails the test. This catches extra or missing requests.
+  - **Unknown parameters fail.** `getNodeParameter` throws for a parameter the item does not
+    define, unless the caller passes a default. This catches reads at the wrong item index:
+    item 1's parameters differ from item 0's.
+  - **Credentials** are basic `{baseUrl:'https://cloud.example.com', username:'admin',
+    appPassword:'test-app-password'}`.
+- **Pin the binary download options.** For Files download and News favicon, the tests must
+  assert `encoding:'arraybuffer'` and `json:false`. Without them n8n decodes the bytes as
+  UTF-8, so these keys are part of the contract.
+- **Calendar timezone.** Calendar tests set `process.env.TZ`-independent expectations: ICS
+  bodies are compared after normalising DTSTAMP, or with a fixed fake time.
+
+## Phase 1: Harness, reply recording, and Deck
+
+### Overview
+
+Build the shared harness and the reply recorder, record the Deck replies, and cover every
+Deck operation and picker. Delete Deck's canned-reply tests.
+
+### Changes Required:
+
+#### 1. Execute/poll harness
+
+**File**: `nodes/shared/test/executeHarness.ts` (new; not a `*.test.ts`, excluded from build)
+
+**Intent**: Give every node test one way to run the real `execute`, `poll` and listSearch
+functions against queued replies, and to read back every request and output.
+
+**Contract**: As in *Critical Implementation Details*. Add a `harness.test.ts` next to it
+that covers the strictness rules (extra request, unconsumed reply, unknown parameter,
+`extractValue` unwrapping), so later phases can trust it.
+
+#### 2. Reply recorder and fixtures
+
+**File**:
+- `test/e2e/record-replies.e2e.test.ts` (new)
+- `test/e2e/http.ts` (text-body variant of the raw call, if missing)
+- `.github/workflows/e2e.yml` (`record_replies` dispatch input and artifact upload)
+- `test/fixtures/replies/README.md` (new)
+- `test/fixtures/replies/deck/*.json`
+
+**Intent**:
+- Record the raw Nextcloud replies each operation's requests receive. The suite runs only
+  when `RECORD_REPLIES=1`; otherwise it is skipped, so the normal e2e run is unchanged.
+- The recorder uses the same requests the nodes send: same methods and paths, same bodies.
+- It writes one file per reply with a small header: the request, the status, and the
+  Nextcloud version.
+
+**Contract**:
+- **Where it runs.** `.github/workflows/e2e.yml` gets a `workflow_dispatch` boolean input
+  `record_replies`. When true, the job runs `RECORD_REPLIES=1 npm run test:e2e -- record-replies`
+  instead of the full suite, then uploads `test/fixtures/replies/` with
+  `actions/upload-artifact` as `reply-fixtures`. The scheduled and labelled runs are unchanged.
+  The implementer dispatches it on the phase branch and commits the downloaded files. Locally,
+  anyone with Docker can run the same command.
+- Layout: `test/fixtures/replies/<app>/<operation>[.<variant>].<json|xml|ics|bin>`.
+- The README states the Nextcloud image (`nextcloud:35.0.4-apache`), the record command
+  (`RECORD_REPLIES=1 npm run test:e2e -- record-replies`), and the rule that fixtures are
+  re-recorded, never hand-edited.
+- Deck set:
+  - boards list, board get/create/update/delete;
+  - stacks list (with cards), stack create;
+  - card get/create/update/delete/reorder;
+  - an empty boards list and an empty stacks list.
+
+#### 3. Deck operation tests
+
+**File**: `nodes/NextcloudDeck/test/NextcloudDeck.operations.test.ts` (new)
+
+**Intent**: Cover every Deck operation and the two pickers through the harness.
+
+**Contract**:
+- **Input items.** Each operation uses 2 items with different board, stack or card ids and
+  different titles.
+- **Requests.** Assert each call in order, for example card get = GET stacks, then GET card.
+  Card update = GET stacks, GET card, PUT with the full body `{title, description, type,
+  owner, order, duedate}`. Board update = GET, then PUT `{title, color, archived}`.
+- **Outputs.** Assert outputs, including string ids in the delete/move output, and
+  `pairedItem` `{item: 0}` / `{item: 1}`, repeated per row for list operations.
+- **Known bugs.** `it.fails` cases for #118 (move with the recorded reorder reply) and #122
+  (empty Get Many for board, stack and card).
+
+#### 4. Remove Deck canned-reply tests
+
+**File**: `nodes/NextcloudDeck/test/DeckBoard.repository.test.ts`, `DeckCard.repository.test.ts`, `DeckStack.repository.test.ts`
+
+**Intent**: Delete the createBoard, getCard and createStack cases that assert only their own
+mock. Keep the schema tests and the request-checking tests. The `reorderCard` test that
+mocks `undefined` (hiding #118) is replaced by the operations test.
+
+### Success Criteria:
+
+#### Automated Verification:
+
+- Unit tests pass: `npm test`
+- Lint passes: `npm run lint`
+- Safety lint passes: `npm run lint:safety`
+- Build passes and the harness is absent from `dist/`: `npm run build && ! find dist -path '*shared/test*' | grep -q .`
+- Deck reply fixtures recorded in CI: `gh workflow run e2e.yml --ref <branch> -f record_replies=true`, then `gh run download <run> -n reply-fixtures -D test/fixtures/replies`; committed files match the artifact
+- Fault check: each of the injected Deck faults fails ≥ 1 test (DELETE→GET on board delete; card update PUT body missing `owner`; `itemIndex` 0 for `title` in card create; stacks URL missing `/boards/{id}`; picker returns `id` as number); results listed in the PR
+
+#### Manual Verification:
+
+- Kacper reads one Deck fixture and one test and agrees the pattern is the template for new apps
+
+**Implementation Note**: In `--auto` runs the manual step goes to the PR's *Manual checks for Kacper*.
+
+---
+
+## Phase 2: News
+
+### Overview
+
+Record the News replies and cover every News operation and picker. Delete or rewrite News's
+canned-reply tests.
+
+### Changes Required:
+
+#### 1. News fixtures
+
+**File**: `test/e2e/record-replies.e2e.test.ts`, `test/fixtures/replies/news/*`
+
+**Intent**: Record the replies for:
+- folders list/create/rename/delete;
+- feeds list/create/delete/move/rename/read;
+- items list (one full page, one short page);
+- the 8 item mark actions;
+- the favicon bytes.
+
+The feed comes from the e2e RSS file pattern that `action-responses.e2e.test.ts` already uses.
+
+**Contract**: Same layout and README rule as Phase 1. The favicon is stored as `.bin`.
+
+#### 2. News operation tests
+
+**File**: `nodes/NextcloudNews/test/NextcloudNews.operations.test.ts` (new)
+
+**Intent**: Cover every News operation and both pickers through the harness.
+
+**Contract**:
+- **Item getAll URL.** Assert the query string in its fixed order
+  (`batchSize&offset&type&id&getRead&oldestFirst`), for each scope (feed, folder, starred,
+  all).
+- **Favicon.**
+  - Assert the two requests: GET feeds, then GET `/favicon/{md5}` with
+    `encoding:'arraybuffer'`, `Accept:'*/*'` and no Content-Type.
+  - Assert the arguments passed to `prepareBinaryData`.
+- **Folder rename.** Cover the `null`/`[]` reply fallback.
+- **Known bug.** An `it.fails` case for #123 (`oldestFirst` `nextOffset`).
+
+#### 3. Remove or rewrite News canned-reply tests
+
+**File**: `nodes/NextcloudNews/test/NewsFolder.repository.test.ts`, `NewsFeed.repository.test.ts`, `GenericFunctions.test.ts`, `itemGetAll.test.ts`
+
+**Intent**: Delete the cases listed in *Current State Analysis* that the operations test
+now covers with request checks. Where a case checks a parse failure path that the operations
+test does not cover, keep it and add a request assertion.
+
+### Success Criteria:
+
+#### Automated Verification:
+
+- Unit tests pass: `npm test`
+- Lint passes: `npm run lint`
+- Safety lint passes: `npm run lint:safety`
+- Build passes: `npm run build`
+- News reply fixtures recorded in CI: `gh workflow run e2e.yml --ref <branch> -f record_replies=true`, then `gh run download <run> -n reply-fixtures -D test/fixtures/replies`; committed files match the artifact
+- Fault check: each injected News fault fails ≥ 1 test (feed delete method; markMultiple URL without `/multiple`; item getAll `type` for folder scope; feed move body key; favicon without `encoding`); results listed in the PR
+
+---
+
+## Phase 3: Files and Files Trigger
+
+### Overview
+
+Record the WebDAV and OCS replies. Cover every Files operation and the picker, plus the
+two-poll trigger scenario. Delete or rewrite the Files canned-reply tests.
+
+### Changes Required:
+
+#### 1. Files fixtures
+
+**File**: `test/e2e/record-replies.e2e.test.ts`, `test/fixtures/replies/files/*`
+
+**Intent**: Record:
+- the PROPFIND multistatus for a folder with files and subfolders, and for an empty folder;
+- the bodies of the PUT, GET (binary), DELETE, MKCOL, COPY and MOVE replies;
+- the OCS share list, create, get, update and delete;
+- the password-policy validate reply (pass and fail), or its 404 when the app is off.
+
+A file name with `%` gets its own PROPFIND variant for #119.
+
+**Contract**: XML is kept as text, OCS replies as JSON, the download as `.bin`.
+
+#### 2. Files operation tests
+
+**File**: `nodes/NextcloudFiles/test/NextcloudFiles.operations.test.ts` (new)
+
+**Intent**: Cover every Files operation and the `getFolders` picker through the harness.
+
+**Contract**:
+- **WebDAV requests.** Assert `Destination` (absolute, encoded per segment) and `Overwrite`
+  for COPY/MOVE. Assert the PROPFIND `Depth: 1`, headers and XML body.
+- **Upload.** Assert the PUT body bytes and its Content-Type, taken from the binary
+  metadata or else from the extension.
+- **Download.** Assert `encoding:'arraybuffer'` and the arguments to `prepareBinaryData`.
+- **Share create/update.**
+  - Assert the form-urlencoded bodies field by field. Update sends only the selected
+    fields, as `'true'`/`'false'` strings.
+  - Assert the validate call that comes before them when a password is set.
+- **Known bug.** An `it.fails` case for #119, using the `%` variant.
+
+#### 3. Files Trigger two-poll test
+
+**File**: `nodes/NextcloudFilesTrigger/test/NextcloudFilesTrigger.operations.test.ts` (new)
+
+**Intent**: Run the real `poll()` three times through the harness, sharing one
+`staticData`:
+1. Seed (returns null).
+2. A listing with a change (emits it).
+3. The same listing again (must return null).
+
+This proves the snapshot save at `pollDirectory.ts:272`.
+
+**Contract**:
+- Assert one PROPFIND per poll.
+- Assert the second poll's output items and the third poll's `null`.
+- Assert the saved `staticData` snapshot keys after poll 2.
+
+#### 4. Remove or rewrite Files canned-reply tests
+
+**File**: `nodes/NextcloudFiles/test/FilesShare.repository.test.ts`, `FilesFolder.repository.test.ts`, `validateSharePassword.test.ts`
+
+**Intent**: Delete the cases the operations test covers. `validateSharePassword.test.ts`
+keeps its fail-open/fail-closed matrix (lesson: *Password-policy validate*), but each case
+now also asserts the validate URL and body.
+
+### Success Criteria:
+
+#### Automated Verification:
+
+- Unit tests pass: `npm test`
+- Lint passes: `npm run lint`
+- Safety lint passes: `npm run lint:safety`
+- Build passes: `npm run build`
+- Files reply fixtures recorded in CI: `gh workflow run e2e.yml --ref <branch> -f record_replies=true`, then `gh run download <run> -n reply-fixtures -D test/fixtures/replies`; committed files match the artifact
+- Fault check: each injected fault fails ≥ 1 test (file delete DELETE→GET; folder delete DELETE→GET; COPY without `Overwrite`; share update sending unselected fields; trigger not calling `setSnapshot`); results listed in the PR
+
+---
+
+## Phase 4: Calendar
+
+### Overview
+
+Record the CalDAV replies and cover every Calendar operation and the `getCalendars` picker.
+
+### Changes Required:
+
+#### 1. Calendar fixtures
+
+**File**: `test/e2e/record-replies.e2e.test.ts`, `test/fixtures/replies/calendar/*`
+
+**Intent**: Record:
+- the calendar-home PROPFIND (for the picker);
+- an event ICS (GET);
+- the calendar PROPFIND multistatus with calendar-data and the REPORT with a time range;
+- the PUT and DELETE replies.
+
+The e2e default calendar holds a welcome event. Add one event in a non-UTC TZID with a
+VTIMEZONE block, so that #121 has its real input.
+
+**Contract**: XML and ICS are kept as text.
+
+#### 2. Calendar operation tests
+
+**File**: `nodes/NextcloudCalendar/test/NextcloudCalendar.operations.test.ts` (new)
+
+**Intent**: Cover create, get, getAll (PROPFIND without filters and REPORT with
+`after`/`before`), update (GET then PUT of the patched ICS) and delete, plus the picker.
+Use 2 items with different calendars and event ids.
+
+**Contract**:
+- **Time.** Use fake timers at a fixed instant, so the created event's href, UID and DTSTAMP
+  are known.
+- **Requests.** Assert the method, URL, `Content-Type`/`Accept`/`Depth` headers and body.
+  For the REPORT, assert the time-range body.
+- **Refactor safety.** Do not assert `returnFullResponse` or the error message text, so the
+  tests survive `refactor-current-apis` Phase 3.
+- **Known bug.** An `it.fails` case for #121 with the TZID event.
+
+#### 3. Calendar canned-reply review
+
+**File**: `nodes/NextcloudCalendar/test/getAll.test.ts`
+
+**Intent**: The `eventGetAll` direct calls are superseded by the operations test. Delete
+them and keep the pure `buildListEventsRequest` tests.
+
+### Success Criteria:
+
+#### Automated Verification:
+
+- Unit tests pass: `npm test`
+- Lint passes: `npm run lint`
+- Safety lint passes: `npm run lint:safety`
+- Build passes: `npm run build`
+- Calendar reply fixtures recorded in CI: `gh workflow run e2e.yml --ref <branch> -f record_replies=true`, then `gh run download <run> -n reply-fixtures -D test/fixtures/replies`; committed files match the artifact
+- Fault check: each injected fault fails ≥ 1 test (delete DELETE→GET; create without `Content-Type`; update skipping the GET; getAll REPORT without time-range; picker using `displayname` as value); results listed in the PR
+
+---
+
+## Testing Strategy
+
+### Unit Tests:
+
+- One `<Node>.operations.test.ts` per node and one `harness.test.ts`, all in the existing
+  vitest include (`nodes/**/test/**/*.test.ts`).
+- Every operation case uses two input items. At least one parameter that affects the URL or
+  body differs between the items.
+
+### Integration Tests:
+
+- The recorder is an opt-in e2e test. It does not assert node behaviour; it only captures
+  replies. The existing e2e suite keeps proving the nodes against the live server.
+
+### Manual Testing Steps:
+
+1. Inject each phase's listed faults one at a time. Run `npm test` and confirm that a test
+   fails. Revert, then record the result in the PR body.
+2. Re-record one app's fixtures (CI dispatch) and check that `git diff` shows only volatile values (ids,
+   etags, timestamps).
+
+## Performance Considerations
+
+The operation tests are in-process, with no network, so `npm test` should stay well under
+a minute. Fixtures are small; the favicon and the download are a few KB at most.
+
+## Migration Notes
+
+The plan's tests are compatible with `refactor-current-apis` Phase 3. If Calendar moves to
+a client, only the transport-only keys change, and the tests do not assert them.
+
+## References
+
+- Feature issue: #120
+- CI prerequisite: #117 / PR #133
+- Known bugs: #118, #119, #121, #122, #123
+- Existing raw-reply recorder: `test/e2e/action-responses.e2e.test.ts:38-57`
+- Lessons: `context/foundation/lessons.md`, *Password-policy validate*
+
+## Progress
+
+> Convention: `- [ ]` pending, `- [x]` done. Append ` — <commit sha>` when a step lands. Do not rename step titles. See `references/progress-format.md`.
+
+### Phase 1: Harness, reply recording, and Deck
+
+#### Automated
+
+- [ ] 1.1 Unit tests pass: `npm test`
+- [ ] 1.2 Lint passes: `npm run lint`
+- [ ] 1.3 Safety lint passes: `npm run lint:safety`
+- [ ] 1.4 Build passes and the harness is absent from `dist/`
+- [ ] 1.5 Deck reply fixtures recorded from the e2e stack
+- [ ] 1.6 Fault check: each injected Deck fault fails ≥ 1 test
+
+#### Manual
+
+- [ ] 1.7 Kacper agrees the Deck pattern is the template for new apps
+
+### Phase 2: News
+
+#### Automated
+
+- [ ] 2.1 Unit tests pass: `npm test`
+- [ ] 2.2 Lint passes: `npm run lint`
+- [ ] 2.3 Safety lint passes: `npm run lint:safety`
+- [ ] 2.4 Build passes: `npm run build`
+- [ ] 2.5 News reply fixtures recorded from the e2e stack
+- [ ] 2.6 Fault check: each injected News fault fails ≥ 1 test
+
+### Phase 3: Files and Files Trigger
+
+#### Automated
+
+- [ ] 3.1 Unit tests pass: `npm test`
+- [ ] 3.2 Lint passes: `npm run lint`
+- [ ] 3.3 Safety lint passes: `npm run lint:safety`
+- [ ] 3.4 Build passes: `npm run build`
+- [ ] 3.5 Files reply fixtures recorded from the e2e stack
+- [ ] 3.6 Fault check: each injected Files fault fails ≥ 1 test
+
+### Phase 4: Calendar
+
+#### Automated
+
+- [ ] 4.1 Unit tests pass: `npm test`
+- [ ] 4.2 Lint passes: `npm run lint`
+- [ ] 4.3 Safety lint passes: `npm run lint:safety`
+- [ ] 4.4 Build passes: `npm run build`
+- [ ] 4.5 Calendar reply fixtures recorded from the e2e stack
+- [ ] 4.6 Fault check: each injected Calendar fault fails ≥ 1 test
