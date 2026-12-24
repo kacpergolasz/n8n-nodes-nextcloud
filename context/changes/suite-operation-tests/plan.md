@@ -136,7 +136,9 @@ replies are recorded from a real Nextcloud, not generated from the code's own ty
 4. Calendar goes last, so the pattern is settled before the node with the oddest transport.
 
 **Reply fixtures** are recorded from the e2e Nextcloud 35.0.4 by an opt-in recording test
-(`RECORD_REPLIES=1`) and committed as raw bodies (provisional, PR thread Q1). A fixture is
+(`RECORD_REPLIES=1`) and committed as raw bodies (decided, PR thread Q1). The agent host has no
+Docker access, so recording runs in the GitHub `E2E` workflow and the fixtures come back as a
+run artifact (see Phase 1 §2). A fixture is
 the HTTP reply body exactly as `httpRequestWithAuthentication` would hand it to the client:
 parsed JSON for `json:true` requests, a string for XML/ICS, and bytes for binary. Volatile
 values (ids, etags, timestamps) stay as recorded. Tests take ids from the fixture rather
@@ -207,6 +209,7 @@ that covers the strictness rules (extra request, unconsumed reply, unknown param
 **File**:
 - `test/e2e/record-replies.e2e.test.ts` (new)
 - `test/e2e/http.ts` (text-body variant of the raw call, if missing)
+- `.github/workflows/e2e.yml` (`record_replies` dispatch input and artifact upload)
 - `test/fixtures/replies/README.md` (new)
 - `test/fixtures/replies/deck/*.json`
 
@@ -218,6 +221,12 @@ that covers the strictness rules (extra request, unconsumed reply, unknown param
   Nextcloud version.
 
 **Contract**:
+- **Where it runs.** `.github/workflows/e2e.yml` gets a `workflow_dispatch` boolean input
+  `record_replies`. When true, the job runs `RECORD_REPLIES=1 npm run test:e2e -- record-replies`
+  instead of the full suite, then uploads `test/fixtures/replies/` with
+  `actions/upload-artifact` as `reply-fixtures`. The scheduled and labelled runs are unchanged.
+  The implementer dispatches it on the phase branch and commits the downloaded files. Locally,
+  anyone with Docker can run the same command.
 - Layout: `test/fixtures/replies/<app>/<operation>[.<variant>].<json|xml|ics|bin>`.
 - The README states the Nextcloud image (`nextcloud:35.0.4-apache`), the record command
   (`RECORD_REPLIES=1 npm run test:e2e -- record-replies`), and the rule that fixtures are
@@ -261,7 +270,7 @@ mocks `undefined` (hiding #118) is replaced by the operations test.
 - Lint passes: `npm run lint`
 - Safety lint passes: `npm run lint:safety`
 - Build passes and the harness is absent from `dist/`: `npm run build && ! find dist -path '*shared/test*' | grep -q .`
-- Deck reply fixtures recorded from the e2e stack: `RECORD_REPLIES=1 npm run test:e2e -- record-replies` (Docker)
+- Deck reply fixtures recorded in CI: `gh workflow run e2e.yml --ref <branch> -f record_replies=true`, then `gh run download <run> -n reply-fixtures -D test/fixtures/replies`; committed files match the artifact
 - Fault check: each of the injected Deck faults fails ≥ 1 test (DELETE→GET on board delete; card update PUT body missing `owner`; `itemIndex` 0 for `title` in card create; stacks URL missing `/boards/{id}`; picker returns `id` as number); results listed in the PR
 
 #### Manual Verification:
@@ -329,7 +338,7 @@ test does not cover, keep it and add a request assertion.
 - Lint passes: `npm run lint`
 - Safety lint passes: `npm run lint:safety`
 - Build passes: `npm run build`
-- News reply fixtures recorded from the e2e stack: `RECORD_REPLIES=1 npm run test:e2e -- record-replies` (Docker)
+- News reply fixtures recorded in CI: `gh workflow run e2e.yml --ref <branch> -f record_replies=true`, then `gh run download <run> -n reply-fixtures -D test/fixtures/replies`; committed files match the artifact
 - Fault check: each injected News fault fails ≥ 1 test (feed delete method; markMultiple URL without `/multiple`; item getAll `type` for folder scope; feed move body key; favicon without `encoding`); results listed in the PR
 
 ---
@@ -408,7 +417,7 @@ now also asserts the validate URL and body.
 - Lint passes: `npm run lint`
 - Safety lint passes: `npm run lint:safety`
 - Build passes: `npm run build`
-- Files reply fixtures recorded from the e2e stack: `RECORD_REPLIES=1 npm run test:e2e -- record-replies` (Docker)
+- Files reply fixtures recorded in CI: `gh workflow run e2e.yml --ref <branch> -f record_replies=true`, then `gh run download <run> -n reply-fixtures -D test/fixtures/replies`; committed files match the artifact
 - Fault check: each injected fault fails ≥ 1 test (file delete DELETE→GET; folder delete DELETE→GET; COPY without `Overwrite`; share update sending unselected fields; trigger not calling `setSnapshot`); results listed in the PR
 
 ---
@@ -468,7 +477,7 @@ them and keep the pure `buildListEventsRequest` tests.
 - Lint passes: `npm run lint`
 - Safety lint passes: `npm run lint:safety`
 - Build passes: `npm run build`
-- Calendar reply fixtures recorded from the e2e stack: `RECORD_REPLIES=1 npm run test:e2e -- record-replies` (Docker)
+- Calendar reply fixtures recorded in CI: `gh workflow run e2e.yml --ref <branch> -f record_replies=true`, then `gh run download <run> -n reply-fixtures -D test/fixtures/replies`; committed files match the artifact
 - Fault check: each injected fault fails ≥ 1 test (delete DELETE→GET; create without `Content-Type`; update skipping the GET; getAll REPORT without time-range; picker using `displayname` as value); results listed in the PR
 
 ---
@@ -491,7 +500,7 @@ them and keep the pure `buildListEventsRequest` tests.
 
 1. Inject each phase's listed faults one at a time. Run `npm test` and confirm that a test
    fails. Revert, then record the result in the PR body.
-2. Re-record one app's fixtures and check that `git diff` shows only volatile values (ids,
+2. Re-record one app's fixtures (CI dispatch) and check that `git diff` shows only volatile values (ids,
    etags, timestamps).
 
 ## Performance Considerations
