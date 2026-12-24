@@ -1,9 +1,9 @@
 ---
 change_id: files-percent-in-names
 title: A % in a file name breaks folder listing and the trigger
-status: planned
+status: plan_reviewed
 created: 2026-12-23
-updated: 2026-12-23
+updated: 2026-12-24
 archived_at: null
 ---
 

@@ -108,7 +108,7 @@ The existing cases stay green.
 
 **Intent**: The picker shares the parser, so check that a folder whose name contains `%` appears with its real name (for example `/50%`) and with a value that round-trips through `buildFilesUrl`.
 
-**Contract**: The `getFolders` / path list search result contains `{ value: '/50%' }`, built from a stubbed multistatus.
+**Contract**: Call `getFolders` (`nodes/NextcloudFiles/listSearch/getFolders.ts`) with a load-options context that provides `getCredentials`, `getNodeParameter` (`resource`, `operation`, `authentication`) and `helpers.httpRequestWithAuthentication`. The result contains `{ value: '/50%' }`. The picker crawls recursively (`collectPathEntriesRecursive`, `GenericFunctions.ts:158`), so the HTTP stub answers **by URL**: the root multistatus lists `50%25/`, the `…/alice/50%25` URL returns a listing with only its self-response, and any other URL fails the test. That the second PROPFIND targets `…/50%25` is the round-trip check. Call `clearPathListSearchCache()` in `beforeEach`, because the module-level cache is keyed by credentials, resource, operation and filter.
 
 #### 6. Files Trigger regression
 
@@ -116,7 +116,7 @@ The existing cases stay green.
 
 **Intent**: Add a `describe` that does **not** use the mocked `loadDirectoryListing`. It stubs `helpers.httpRequestWithAuthentication` on the poll context instead, so the real `listFolder` → parser path runs. It checks that a poll over a folder containing both names emits `fileCreated` for `/Documents/100% done.txt` and `/Documents/a%20b.txt`, and that the snapshot keys use those exact paths.
 
-**Contract**: The current module-level `vi.mock` of `GenericFunctions` replaces `loadDirectoryListing` for the whole file. The new case either restores the real implementation (`vi.mocked(loadDirectoryListing).mockImplementation(actual.loadDirectoryListing)`) or lives in a separate test file with no module mock. The implementer chooses whichever keeps the suites independent.
+**Contract**: `FilesClient.fromN8nContext` resolves credentials through `getNextcloudCredentials` (`nodes/shared/nextcloudCredentials.ts:142`), not through the mocked `GenericFunctions.getCredentials`. The poll context therefore also needs `getCredentials` and an `authentication` parameter (default `basicAuth`); today's `createPollContext` throws on unknown parameters. It also needs `helpers.httpRequestWithAuthentication`. The current module-level `vi.mock` of `GenericFunctions` replaces `loadDirectoryListing` for the whole file. The new case either restores the real implementation (`vi.mocked(loadDirectoryListing).mockImplementation(actual.loadDirectoryListing)`) or lives in a separate test file with no module mock. The implementer chooses whichever keeps the suites independent.
 
 #### 7. Changelog
 
@@ -136,7 +136,7 @@ The existing cases stay green.
 
 #### Manual Verification:
 
-- None. Phase 2 automates the live-server check.
+No manual step in this phase: Phase 2 automates the live-server check.
 
 **Implementation Note**: In `--auto` runs, do not stop at a manual gate. List anything not automated under **Manual checks for Kacper** in the PR.
 
@@ -146,7 +146,7 @@ The existing cases stay green.
 
 ### Overview
 
-Prove the fix against a real Nextcloud through a real n8n (profile Q2/Q3). Upload both files and check that Folder List and the getFolders picker return them by their real names.
+Prove the fix against a real Nextcloud through a real n8n (profile Q2/Q3). Seed both files over WebDAV and check that Folder List and the getFolders picker return them by their real names.
 
 ### Changes Required:
 
@@ -154,9 +154,9 @@ Prove the fix against a real Nextcloud through a real n8n (profile Q2/Q3). Uploa
 
 **File**: `test/e2e/files-oauth2.e2e.test.ts` (Basic Auth group, or a new `files-percent-names.e2e.test.ts` using the same helpers)
 
-**Intent**: In a fresh folder (for example `e2e-percent-<run id>/50%`), upload `100% done.txt` and `a%20b.txt` with the Files node. Run Folder List on that folder and the getFolders picker on its parent. Assert that the workflow finishes and that both names (and the `50%` folder) come back exactly. Clean up afterwards.
+**Intent**: In a fresh folder (for example `e2e-percent-<run id>/50%`), seed `100% done.txt` and `a%20b.txt`. Run Folder List on that folder and the getFolders picker on its parent through n8n. Assert that the workflow finishes and that both names (and the `50%` folder) come back exactly. Clean up afterwards.
 
-**Contract**: Reuse `test/e2e/n8n.ts` and `test/e2e/nextcloud.ts` helpers. Follow profile Q3: assertions on real conditions, never timeouts, and tests that are independent of each other.
+**Contract**: The e2e harness has no binary-input workflow today, and this change is about listing, not upload. So seed the folder and files in the test setup with direct WebDAV `MKCOL` / `PUT` requests to the Nextcloud container (Basic Auth, per-segment `encodeURIComponent`). The hrefs that come back are then encoded by Nextcloud itself, which is the point of the test. Only the listing and the picker run through n8n. Reuse `test/e2e/n8n.ts` and `test/e2e/nextcloud.ts` helpers. Follow profile Q3: assertions on real conditions, never timeouts, and tests that are independent of each other.
 
 ### Success Criteria:
 
@@ -181,7 +181,7 @@ Prove the fix against a real Nextcloud through a real n8n (profile Q2/Q3). Uploa
 ### Integration Tests:
 
 - The Folder List `execute`, the picker and the Files Trigger poll, each running the real `listFolder` and parser with only the n8n HTTP helper stubbed.
-- Live e2e: upload and list through n8n + Nextcloud in Docker.
+- Live e2e: seed via WebDAV, then list and pick through n8n + Nextcloud in Docker.
 
 ### Manual Testing Steps:
 

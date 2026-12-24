@@ -24,7 +24,7 @@ Each href segment is decoded exactly once. Folders that contain either name list
 | Invalid escape in a segment (Q1) | Keep the raw segment, no throw | Tolerant inbound parsing; one odd name must not fail a listing | Profile Q6 |
 | Regression test level (Q2) | Folder List / picker / trigger through the real parser; stub only `httpRequestWithAuthentication` | Tests must exercise the production path | Profile Q1 |
 | Existing trigger snapshots with literal `%XX` names (Q3) | Accept one `*Created` event after upgrade; note it in the CHANGELOG | Affects only names with a literal valid `%XX`; re-seeding or re-keying would hide real changes or is lossy | Kacper (PR thread Q3, option 1) |
-| Live e2e (Q4) | Phase 2 adds an upload + list + picker e2e case | Automated checks over manual ones; the critical path gets e2e | Profile Q2/Q3 |
+| Live e2e (Q4) | Phase 2 adds a seed (WebDAV) + list + picker e2e case | Automated checks over manual ones; the critical path gets e2e | Profile Q2/Q3 |
 
 ## Scope
 
@@ -41,7 +41,7 @@ Trim the raw href and find `/remote.php/dav/files/` case-insensitively. Split th
 | Phase | What it delivers | Key risk |
 |---|---|---|
 | 1. Single-decode parser and regression tests | Fixed parser; tests at parser, Folder List, picker and Files Trigger levels; CHANGELOG | The trigger test must bypass the file-level `loadDirectoryListing` mock |
-| 2. Live e2e for % names | Upload + list + picker e2e against Docker Nextcloud | E2E runs only with the `e2e` label or locally with Docker |
+| 2. Live e2e for % names | Seed + list + picker e2e against Docker Nextcloud | E2E runs only with the `e2e` label or locally with Docker |
 
 **Prerequisites:** none beyond `main` @ 2ee1820.
 **Estimated effort:** ~2 short sessions.
