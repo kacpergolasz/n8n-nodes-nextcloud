@@ -66,9 +66,10 @@ Phase 2 returns nothing.
   this ISO round-trip: existing values stay values.
 - Change detection compares `DATE|TZID|raw value` strings (`patchEvent.ts:76-81`); `IcsDateValue.equals`
   must match that exactly, or SEQUENCE bumps change (tests at `ics.patch.test.ts:90-130`).
-- `assertIcsEndAfterStart` compares strings with `Z` stripped (`dates.ts:160-171`). Start and End
-  always share one mode after `buildDtProp`, so a same-kind comparison is equivalent; the value
-  type should refuse to compare different kinds rather than silently compare digits.
+- `assertIcsEndAfterStart` compares strings with `Z` stripped (`dates.ts:160-171`). A UTC / floating
+  pair is reachable today: Create with Start `…Z` and End floating, or Update with a `…Z` Start
+  over a stored floating DTEND without TZID (`buildDtProp` gives one `utc`, one `floating`). Those
+  pairs pass or fail on digit comparison, so the value type must keep that comparison (plan review F1).
 - `isoToFloatingIcsDateTimeInTzid` uses `Intl.DateTimeFormat` with `hourCycle: 'h23'` — keep this
   (no timezone library dependency, profile Q8).
 - Codebase style: classes for clients (`DeckClient`, `FilesClient`), plain types + functions in
@@ -134,11 +135,22 @@ Calendar node does today.
     dateTime input rules of `isoToIcsDate`, `isoToIcsDateTime`, `isoToFloatingIcsDateTimeInTzid`,
     with the same error messages.
   - `fromInstant(date: Date): IcsDateValue` — UTC kind (DTSTAMP, CalDAV time-range stamps).
+- `withMode` conversion table (today's `existingValueAsIsoish` → `buildDtProp` results, plan review F2):
+
+  | Stored value | → all-day | → timed, no TZID | → timed in TZID `X` |
+  | --- | --- | --- | --- |
+  | `date` | unchanged | not reached (guard: Start and End required) | not reached (same guard) |
+  | `utc` | UTC date digits (`20260510T233000Z` → `20260510`) | unchanged `utc` | wall-clock in `X` via `Intl` |
+  | `floating`, no TZID | date digits | unchanged | same digits, `TZID=X` |
+  | `floating`, TZID `Y` | date digits | same digits, TZID kept (`nextTzid` falls back to `Y`) | same digits, `TZID=X` (this is #60, changed by #67) |
+
 - Methods: `toIcsValue()`, `toProperty(name)` (`VALUE=DATE` / `TZID=` params), `toGetOutput()`
   (the `icsDateOrDateTimeToIso` strings), `withMode(mode)` (re-express an existing value as
   all-day or timed in a TZID — replaces the `existingValueAsIsoish` → `buildDtProp` round-trip and
   keeps its current wall-clock semantics), `addDays(n)` (DATE only), `equals(other)` (kind + tzid
-  + digits, as `normalizeDateProp`), `isAfter(other)` (throws on mixed kinds),
+  + digits, as `normalizeDateProp`), `isAfter(other)` (digit comparison with `Z` ignored, as
+  `icsDateTimeCompareKey`; utc vs floating compares digits like today, documented as a legacy
+  rule; only `date` vs date-time throws, which no caller produces),
   `wallClockAsUtcMs()` (today's `parseDtStartFromIcs` arithmetic, named for what it does).
 
 #### 2. Event range rule
@@ -151,13 +163,24 @@ becomes Start + 1 day; then End must be after Start.
 **Contract**: `resolveEventRange(start: IcsDateValue, end: IcsDateValue): { start; end }`; throws
 the current `assertIcsEndAfterStart` message unchanged.
 
-#### 3. Tests
+#### 3. Characterization tests (before any caller changes)
+
+**File**: `nodes/NextcloudCalendar/test/ics.characterization.test.ts` (new)
+
+**Intent**: Lock today's behaviour before Phase 2 (plan review F3). Use inline snapshots
+(`toMatchInlineSnapshot`, written against the current code in this phase) for the serialized ICS
+of `buildICalendarPayload` and `patchEventCalendar`, and for `projectVEventVerbose`. Cover: every
+row of the `withMode` table, a utc/floating mixed pair on Create and Update, the same-day
+all-day bump, a no-op patch (no SEQUENCE bump), and the error messages of each guard. Phase 2
+must pass these with no snapshot change.
+
+#### 4. Tests
 
 **File**: `nodes/NextcloudCalendar/test/ics.values.test.ts` (new)
 
 **Intent**: Cover each kind through parse → format → Get output, the input rules moved from
 `ics.dates.test.ts`, `addDays` across month / year / leap day, `equals` with and without TZID,
-mixed-kind comparison error, and `resolveEventRange` (same-day bump, end before start, equal
+utc-vs-floating comparison (digits, as today), date-vs-date-time error, and `resolveEventRange` (same-day bump, end before start, equal
 timed values).
 
 ### Success Criteria:
@@ -167,6 +190,7 @@ timed values).
 - Unit tests pass: `npm run test`
 - Lint passes: `npm run lint` and `npm run lint:safety`
 - Build passes: `npm run build`
+- Characterization snapshots are written against the unchanged callers (no file outside `ics/values/` and `test/` changed in this phase)
 
 ---
 
@@ -224,11 +248,21 @@ limitation.
 **Intent**: Delete the date functions now covered by the value type; keep TEXT helpers. Move any
 remaining date assertions to `ics.values.test.ts`.
 
+Other importers (plan review F4):
+
+- `GenericFunctions.ts:19-26` re-exports `icsDateOrDateTimeToIso`. Its only consumer is
+  `test/GenericFunctions.test.ts:298-301`. Drop the re-export and move that test to
+  `ics.values.test.ts` (`fromProperty(...).toGetOutput()`).
+- `test/ics.patch.test.ts` imports `tzidFromParams` to read the TZID. Switch it to
+  `IcsDateValue.fromProperty(prop)?.tzid`.
+- `toCalDavUtcStamp` stays exported (used by `resources/event/getAll.ts:37-40`); only its body changes.
+
 ### Success Criteria:
 
 #### Automated Verification:
 
 - Existing Calendar suites pass with only import changes: `npm run test`
+- `ics.characterization.test.ts` passes with no snapshot change
 - No date regex outside the value module:
   `grep -rnE '\\d\{8\}|\\d\{4\}\)\(\\d\{2\}' nodes/NextcloudCalendar --include=*.ts | grep -v -e '/values/' -e '/test/'` prints nothing
 - Lint passes: `npm run lint` and `npm run lint:safety`
@@ -271,7 +305,11 @@ minutes, seconds added to wall-clock digits for floating / TZID values).
 - zero or negative DURATION: clear error, nothing written.
 
 End in the patch keeps today's rule (writes DTEND, removes DURATION). The all-day → timed guard
-(Start and End required) still applies.
+(Start and End required) still applies. A kept DURATION counts as unchanged for SEQUENCE: only a
+changed DTSTART, a written DTEND or a removed DURATION sets `changed` (plan review F5). Accepted
+limit (S5): time-of-day parts of a DURATION are added to wall-clock digits, so for a TZID event
+across a DST change the computed DTEND is off by the DST shift. This is documented in a code
+comment, and #60/#121's `toInstant()` is the trigger to fix it.
 
 #### 3. Tests
 
@@ -337,6 +375,7 @@ No stored data changes. Phase 3 changes ICS only for DURATION-only events that t
 - [ ] 1.1 Unit tests pass: `npm run test`
 - [ ] 1.2 Lint passes: `npm run lint` and `npm run lint:safety`
 - [ ] 1.3 Build passes: `npm run build`
+- [ ] 1.4 Characterization snapshots are written against the unchanged callers
 
 ### Phase 2: Migrate Calendar callers
 
@@ -346,6 +385,7 @@ No stored data changes. Phase 3 changes ICS only for DURATION-only events that t
 - [ ] 2.2 No date regex outside the value module
 - [ ] 2.3 Lint passes: `npm run lint` and `npm run lint:safety`
 - [ ] 2.4 Build passes: `npm run build`
+- [ ] 2.6 `ics.characterization.test.ts` passes with no snapshot change
 
 #### Manual
 

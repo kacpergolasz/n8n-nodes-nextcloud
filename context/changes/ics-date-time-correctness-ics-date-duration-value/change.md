@@ -1,9 +1,9 @@
 ---
 change_id: ics-date-time-correctness-ics-date-duration-value
 title: ICS date/time correctness · ICS date/duration value class
-status: planned
+status: plan_reviewed
 created: 2026-12-23
-updated: 2026-12-23
+updated: 2026-12-24
 archived_at: null
 ---
 
