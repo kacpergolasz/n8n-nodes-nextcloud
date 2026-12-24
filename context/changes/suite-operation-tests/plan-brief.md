@@ -41,7 +41,7 @@ pending Calendar refactor. 7 decisions were examined; 2 stay open for Kacper.
 
 | Decision | Choice | Why (1 sentence) | Source |
 |---|---|---|---|
-| Reply source | Record from the e2e Docker Nextcloud and commit raw bodies **(provisional — PR thread Q1)** | Only a real server can reveal a wrong assumption about the API; the stack and a `raw()` recorder already exist | Plan |
+| Reply source | Record from the e2e Docker Nextcloud and commit raw bodies (decided — PR thread Q1); recorded in the CI `E2E` workflow, returned as an artifact | Only a real server can reveal a wrong assumption about the API; the stack and a `raw()` recorder already exist | Plan |
 | Known bugs hit by the new tests (#118, #119, #121, #122, #123) | Write the correct expectation as `it.fails` with the issue number **(provisional — PR thread Q2)** | The suite stays green today and breaks the day a fix lands, so the fixer flips it | Plan |
 | Fix those bugs here? | No; each already has its own issue | Profile S2: out-of-slice work is a named follow-up (PR thread Q3, resolved) | Profile |
 | Fault check tooling | A scripted fault list per phase, no Stryker | Profile Q8/S3: no new dependency (PR thread Q4, resolved) | Profile |
@@ -75,7 +75,9 @@ helpers. The test calls the real `node.execute()` and gets back `{output, reques
 binaryCalls}`. `runPoll` and `runListSearch` work the same way.
 
 Fixtures live at `test/fixtures/replies/<app>/<op>.<ext>`. They are written by
-`RECORD_REPLIES=1 npm run test:e2e -- record-replies` against `nextcloud:35.0.4-apache`.
+`RECORD_REPLIES=1 npm run test:e2e -- record-replies` against `nextcloud:35.0.4-apache`. The
+agent host has no Docker, so this runs in the `E2E` workflow (`record_replies` dispatch input)
+and the files come back as the `reply-fixtures` artifact.
 
 ## Phases at a Glance
 
@@ -86,13 +88,14 @@ Fixtures live at `test/fixtures/replies/<app>/<op>.<ext>`. They are written by
 | 3. Files + Trigger | WebDAV/OCS fixtures, all Files ops, picker, three-poll trigger test | Password-policy app state on the e2e server decides which validate reply exists |
 | 4. Calendar | CalDAV fixtures incl. a TZID event, all Calendar ops and picker | `Date.now()`-based ids and DTSTAMP need fake timers |
 
-**Prerequisites:** #117 (PR #133) merged so CI on `main` is green; Docker for recording.
+**Prerequisites:** #117 (PR #133) merged so CI on `main` is green; the `E2E` workflow (Docker) for recording.
 **Estimated effort:** 4 sessions, one per phase.
 
 ## Open Risks & Assumptions
 
-- **Q1.** If Kacper prefers hand-written fixtures from the API docs, the recorder steps
-  drop out. Phase 1 shrinks, but the fixtures can then share the code's wrong assumptions.
+- **Recording happens in CI.** `workflow_dispatch` on a branch runs that branch's workflow
+  file. If the new input is rejected before it reaches `main`, the fallback is a
+  `record-replies` PR label checked by the same job.
 - **The fault lists are hand-picked.** Like the audit's, they show the pattern but do not
   measure a rate.
 - **Phase 3 may conflict with the #119 fix.** If that fix lands first, its `it.fails` case
