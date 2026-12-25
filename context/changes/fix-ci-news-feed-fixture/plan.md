@@ -86,9 +86,9 @@ Node is not installed in the agent worktree, so if `npm` is unavailable locally 
 
 #### Automated
 
-- [ ] 1.1 Tests exit 0: `npm test`
-- [ ] 1.2 Lint passes: `npm run lint`
-- [ ] 1.3 Safety lint passes: `npm run lint:safety`
-- [ ] 1.4 Build passes: `npm run build`
-- [ ] 1.5 Fixtures are up to date: `npm run fixtures:pin && git diff --exit-code`
-- [ ] 1.6 CI checks green on the PR
+- [x] 1.1 Tests exit 0: `npm test` — 0b22a3b
+- [x] 1.2 Lint passes: `npm run lint` — 0b22a3b
+- [x] 1.3 Safety lint passes: `npm run lint:safety` — 0b22a3b
+- [x] 1.4 Build passes: `npm run build` — 0b22a3b
+- [x] 1.5 Fixtures are up to date: `npm run fixtures:pin && git diff --exit-code` — 0b22a3b
+- [x] 1.6 CI checks green on the PR — 0b22a3b
