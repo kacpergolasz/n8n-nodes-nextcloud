@@ -4,6 +4,7 @@ import { findFirstVEvent } from './parse';
 import type { IcsComponent, IcsProperty } from './types';
 import type { IcsDateMode } from './values/IcsDateValue';
 import { IcsDateValue } from './values/IcsDateValue';
+import { IcsDuration } from './values/IcsDuration';
 import { resolveEventRange } from './values/eventRange';
 
 export type PatchEventOptions = {
@@ -177,6 +178,7 @@ export function patchEventCalendar(
 	if (touchesDates) {
 		const curStart = lastProp(vevent, 'DTSTART');
 		const curEnd = lastProp(vevent, 'DTEND');
+		const curDuration = lastProp(vevent, 'DURATION');
 		const curStartTzid = curStart ? IcsDateValue.tzidFromParams(curStart.params) : undefined;
 		const currentAllDay = isAllDayProp(curStart);
 		const nextAllDay = patch.allDay !== undefined ? patch.allDay : currentAllDay;
@@ -203,45 +205,74 @@ export function patchEventCalendar(
 
 		const hasStart = patch.start !== undefined || Boolean(curStart?.value.trim());
 		const hasEnd = patch.end !== undefined || Boolean(curEnd?.value.trim());
+		const mode: IcsDateMode = { allDay: nextAllDay, tzid: nextTzid };
 
-		if (!hasStart || !hasEnd) {
-			const hasDuration = Boolean(lastProp(vevent, 'DURATION'));
-			if (!hasEnd && hasDuration) {
+		if (!hasEnd && curDuration) {
+			if (!hasStart) {
 				throw new Error(
-					'This calendar event uses DURATION instead of DTEND. ' +
-						'Update Fields cannot change Start, End, All Day, or Timezone unless you also set End ' +
-						'(which writes DTEND and removes DURATION). Add End under Update Fields, or open the event in Nextcloud Calendar ' +
-						'so it is stored with DTEND instead of DURATION. Summary, Description, and Location updates still work.',
+					'Cannot apply Start, End, All Day, or Timezone: the event is missing DTSTART. ' +
+						'Provide the missing value(s) under Update Fields, or ensure the stored ICS includes DTSTART and DTEND.',
 				);
 			}
-			const missing: string[] = [];
-			if (!hasStart) missing.push('DTSTART');
-			if (!hasEnd) missing.push('DTEND');
-			throw new Error(
-				`Cannot apply Start, End, All Day, or Timezone: the event is missing ${missing.join(' and ')}. ` +
-					'Provide the missing value(s) under Update Fields, or ensure the stored ICS includes DTSTART and DTEND.',
-			);
-		}
+			const duration = IcsDuration.parse(curDuration.value);
+			if (!duration.isPositive()) {
+				throw new Error(
+					`Cannot apply Start, End, All Day, or Timezone: the event's DURATION (${curDuration.value.trim()}) must be positive.`,
+				);
+			}
 
-		const mode: IcsDateMode = { allDay: nextAllDay, tzid: nextTzid };
-		const newStart = valueForMode(patch.start, curStart, 'DTSTART', mode);
-		const newEnd = valueForMode(patch.end, curEnd, 'DTEND', mode);
+			const newStart = valueForMode(patch.start, curStart, 'DTSTART', mode);
+			if (nextAllDay && !duration.isWholeDays()) {
+				// Wall-clock arithmetic: time-of-day parts of DURATION are added to DTSTART digits.
+				// For a TZID event across a DST change this is off by the shift; #60/#121's
+				// toInstant() is the trigger to fix it (accepted limit S5).
+				const range = resolveEventRange(newStart, duration.addTo(newStart));
+				if (!isSameDateProp(curStart, range.start)) {
+					setProp(vevent, range.start.toProperty('DTSTART'));
+					changed = true;
+				}
+				if (!isSameDateProp(curEnd, range.end)) {
+					setProp(vevent, range.end.toProperty('DTEND'));
+					changed = true;
+				}
+				// RFC 5545 forbids DTEND and DURATION on the same VEVENT.
+				removeProp(vevent, 'DURATION');
+				changed = true;
+			} else if (!isSameDateProp(curStart, newStart)) {
+				// Timed → timed, or → all-day with a whole-day DURATION: keep DURATION.
+				setProp(vevent, newStart.toProperty('DTSTART'));
+				changed = true;
+			}
+		} else {
+			if (!hasStart || !hasEnd) {
+				const missing: string[] = [];
+				if (!hasStart) missing.push('DTSTART');
+				if (!hasEnd) missing.push('DTEND');
+				throw new Error(
+					`Cannot apply Start, End, All Day, or Timezone: the event is missing ${missing.join(' and ')}. ` +
+						'Provide the missing value(s) under Update Fields, or ensure the stored ICS includes DTSTART and DTEND.',
+				);
+			}
 
-		const range = resolveEventRange(newStart, newEnd);
+			const newStart = valueForMode(patch.start, curStart, 'DTSTART', mode);
+			const newEnd = valueForMode(patch.end, curEnd, 'DTEND', mode);
 
-		if (!isSameDateProp(curStart, range.start)) {
-			setProp(vevent, range.start.toProperty('DTSTART'));
-			changed = true;
-		}
-		if (!isSameDateProp(curEnd, range.end)) {
-			setProp(vevent, range.end.toProperty('DTEND'));
-			changed = true;
-		}
+			const range = resolveEventRange(newStart, newEnd);
 
-		// RFC 5545 forbids DTEND and DURATION on the same VEVENT.
-		if (lastProp(vevent, 'DURATION') && lastProp(vevent, 'DTEND')) {
-			removeProp(vevent, 'DURATION');
-			changed = true;
+			if (!isSameDateProp(curStart, range.start)) {
+				setProp(vevent, range.start.toProperty('DTSTART'));
+				changed = true;
+			}
+			if (!isSameDateProp(curEnd, range.end)) {
+				setProp(vevent, range.end.toProperty('DTEND'));
+				changed = true;
+			}
+
+			// RFC 5545 forbids DTEND and DURATION on the same VEVENT.
+			if (lastProp(vevent, 'DURATION') && lastProp(vevent, 'DTEND')) {
+				removeProp(vevent, 'DURATION');
+				changed = true;
+			}
 		}
 	}
 
