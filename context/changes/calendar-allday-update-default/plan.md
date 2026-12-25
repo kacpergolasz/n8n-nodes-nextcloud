@@ -163,12 +163,12 @@ Saved workflows with `updateFields.allDay` as a boolean keep working with the ol
 
 #### Automated
 
-- [x] 1.1 New eventUpdate.test.ts regression case fails on main and passes after the change
-- [x] 1.2 Unit tests pass: npm test
-- [x] 1.3 Lint passes: npm run lint
-- [x] 1.4 Safety lint passes: npm run lint:safety
-- [x] 1.5 Build passes: npm run build
-- [ ] 1.6 CI green on the phase PR
+- [x] 1.1 New eventUpdate.test.ts regression case fails on main and passes after the change — b936ac7
+- [x] 1.2 Unit tests pass: npm test — b936ac7
+- [x] 1.3 Lint passes: npm run lint — b936ac7
+- [x] 1.4 Safety lint passes: npm run lint:safety — b936ac7
+- [x] 1.5 Build passes: npm run build — b936ac7
+- [x] 1.6 CI green on the phase PR — b936ac7
 
 #### Manual
 
