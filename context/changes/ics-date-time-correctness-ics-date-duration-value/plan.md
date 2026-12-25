@@ -381,11 +381,11 @@ No stored data changes. Phase 3 changes ICS only for DURATION-only events that t
 
 #### Automated
 
-- [x] 2.1 Existing Calendar suites pass with only import changes: `npm run test`
-- [x] 2.2 No date regex outside the value module
-- [x] 2.3 Lint passes: `npm run lint` and `npm run lint:safety`
-- [x] 2.4 Build passes: `npm run build`
-- [x] 2.6 `ics.characterization.test.ts` passes with no snapshot change
+- [x] 2.1 Existing Calendar suites pass with only import changes: `npm run test` — fabf047
+- [x] 2.2 No date regex outside the value module — fabf047
+- [x] 2.3 Lint passes: `npm run lint` and `npm run lint:safety` — fabf047
+- [x] 2.4 Build passes: `npm run build` — fabf047
+- [x] 2.6 `ics.characterization.test.ts` passes with no snapshot change — fabf047
 
 #### Manual
 
