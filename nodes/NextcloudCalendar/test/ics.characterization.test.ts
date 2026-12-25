@@ -635,3 +635,82 @@ describe('ICS characterization: Get projection', () => {
 		`);
 	});
 });
+
+describe('ICS characterization: edge cases Phase 2 must keep', () => {
+	it('treats a VALUE=DATE param on a DATE-TIME value as all-day in Update', () => {
+		const mislabelled = `BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+UID:value-date@example.com
+DTSTAMP:20260101T100000Z
+SEQUENCE:2
+SUMMARY:Mislabelled
+DTSTART;VALUE=DATE:20260511T100000
+DTEND;VALUE=DATE:20260511T110000
+END:VEVENT
+END:VCALENDAR`;
+		const { result, serialized } = patchSerialized(mislabelled, { timezone: 'Europe/Berlin' });
+		expect(result.changed).toBe(true);
+		expect(serialized).toMatchInlineSnapshot(`
+			"BEGIN:VCALENDAR
+			VERSION:2.0
+			BEGIN:VEVENT
+			UID:value-date@example.com
+			SUMMARY:Mislabelled
+			DTSTART;VALUE=DATE:20260511
+			DTEND;VALUE=DATE:20260512
+			DTSTAMP:20260801T120000Z
+			SEQUENCE:3
+			END:VEVENT
+			END:VCALENDAR"
+		`);
+	});
+
+	it('locks the error for a stored DATE DTEND under a timed DTSTART', () => {
+		const mixed = `BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+UID:mixed@example.com
+DTSTAMP:20260101T100000Z
+SUMMARY:Mixed
+DTSTART:20260511T100000
+DTEND;VALUE=DATE:20260512
+END:VEVENT
+END:VCALENDAR`;
+		const message = errorMessageOf(() =>
+			patchEventCalendar(parseIcs(mixed), { timezone: 'Europe/Berlin' }, { now: FIXED_NOW }),
+		);
+		expect(message).toMatchInlineSnapshot(
+			`"Invalid floating datetime for ICS conversion: 2026-05-12"`,
+		);
+	});
+
+	it('projects RECURRENCE-ID and falls back to raw values it cannot parse', () => {
+		const override = `BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+UID:override@example.com
+DTSTAMP:20260101T100000Z
+CREATED:20260101T090000z
+RECURRENCE-ID;TZID=Europe/Warsaw:20260518T100000
+DTSTART;TZID=Europe/Warsaw:20260518T120000
+DTEND:not-a-date
+SUMMARY:Override
+END:VEVENT
+END:VCALENDAR`;
+		const vevent = findFirstVEvent(parseIcs(override));
+		expect(vevent).toBeDefined();
+		expect(projectVEventVerbose(vevent!)).toMatchInlineSnapshot(`
+			{
+			  "created_at": "20260101T090000z",
+			  "date_end": "not-a-date",
+			  "date_start": "2026-05-18T12:00:00",
+			  "dtstamp": "2026-01-01T10:00:00Z",
+			  "recurrence_id": "2026-05-18T10:00:00",
+			  "recurrence_id_tzid": "Europe/Warsaw",
+			  "start_tzid": "Europe/Warsaw",
+			  "summary": "Override",
+			}
+		`);
+	});
+});

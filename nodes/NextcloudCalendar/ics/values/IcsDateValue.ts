@@ -68,7 +68,12 @@ export class IcsDateValue {
 		Object.freeze(this);
 	}
 
-	/** Parse a DTSTART / DTEND / DTSTAMP-style property. Returns undefined when unparseable. */
+	/**
+	 * Parse a DTSTART / DTEND / DTSTAMP-style property. Returns undefined when unparseable.
+	 * The kind comes from the value's shape only: a `VALUE=DATE` param on a DATE-TIME value
+	 * gives `floating`. Update's all-day detection (`isAllDayProp`) also honours the param;
+	 * the characterization suite locks that case.
+	 */
 	static fromProperty(prop: IcsProperty): IcsDateValue | undefined {
 		const value = prop.value.trim();
 		const tzid = readTzid(prop.params);
