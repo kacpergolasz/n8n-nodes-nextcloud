@@ -6,7 +6,7 @@
 - **Date**: 2026-12-25
 - **Phase issue**: #141 (feature #59)
 - **Reviewer**: independent session (the implementing session's placeholder was not used)
-- **Verdict**: APPROVED (two warnings, both FIXED in this review, 41c81ea)
+- **Verdict**: APPROVED (two warnings, both FIXED in this review, 41c81ea + 420e72f)
 - **Findings**: 0 critical, 2 warnings, 2 observations
 
 ## Verdicts
@@ -118,7 +118,7 @@
 
 | Row | Check | Result |
 |-----|-------|--------|
-| 2.1 | `npm test` | CI `build` job green on PR #150 and on this PR after the fixes (no node on the review host; CI is the runner) |
+| 2.1 | `npm test` | CI `build` job green on PR #150, and on this PR after the fixes (run 51857436819: 48 test files pass) (no node on the review host; CI is the runner) |
 | 2.2 | date-regex grep outside `ics/values/` and `test/` | prints nothing (run locally) |
 | 2.3 | `npm run lint`, `npm run lint:safety` | CI green |
 | 2.4 | `npm run build` | CI green |
