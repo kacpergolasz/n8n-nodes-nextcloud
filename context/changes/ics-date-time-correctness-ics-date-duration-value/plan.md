@@ -395,6 +395,6 @@ No stored data changes. Phase 3 changes ICS only for DURATION-only events that t
 
 #### Automated
 
-- [ ] 3.1 Unit tests pass: `npm run test`
-- [ ] 3.2 Lint passes: `npm run lint` and `npm run lint:safety`
-- [ ] 3.3 Build passes: `npm run build`
+- [x] 3.1 Unit tests pass: `npm run test` — 3529952
+- [x] 3.2 Lint passes: `npm run lint` and `npm run lint:safety` — 3529952
+- [x] 3.3 Build passes: `npm run build` — 3529952

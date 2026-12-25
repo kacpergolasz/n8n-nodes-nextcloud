@@ -13,6 +13,7 @@ export { patchEventCalendar } from './patchEvent';
 export type { PatchEventOptions, PatchEventResult } from './patchEvent';
 export { foldIcsLine, serializeIcs } from './serialize';
 export { IcsDateValue } from './values/IcsDateValue';
+export { IcsDuration } from './values/IcsDuration';
 export { resolveEventRange } from './values/eventRange';
 
 function lastByName(vevent: IcsComponent): Map<string, IcsProperty> {

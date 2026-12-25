@@ -1,5 +1,6 @@
 import type { IcsProperty } from '../ics/types';
 import { IcsDateValue } from '../ics/values/IcsDateValue';
+import { IcsDuration } from '../ics/values/IcsDuration';
 import { resolveEventRange } from '../ics/values/eventRange';
 
 function prop(value: string, params: IcsProperty['params'] = []): IcsProperty {
@@ -238,9 +239,7 @@ describe('IcsDateValue.withMode', () => {
 	});
 
 	it('utc with a stray TZID → timed without TZID drops the TZID', () => {
-		const utc = valueFromProperty('20260510T233000Z', [
-			{ name: 'TZID', value: 'Europe/Warsaw' },
-		]);
+		const utc = valueFromProperty('20260510T233000Z', [{ name: 'TZID', value: 'Europe/Warsaw' }]);
 		const result = utc.withMode({ allDay: false });
 		expect(result.kind).toBe('utc');
 		expect(result.tzid).toBeUndefined();
@@ -364,6 +363,70 @@ describe('IcsDateValue.wallClockAsUtcMs', () => {
 		expect(valueFromProperty('20260510T090000Z').wallClockAsUtcMs()).toBe(
 			Date.UTC(2026, 4, 10, 9, 0, 0, 0),
 		);
+	});
+});
+
+describe('IcsDuration', () => {
+	it('parses and formats weeks', () => {
+		const duration = IcsDuration.parse('P1W');
+		expect(duration.toIcsValue()).toBe('P1W');
+		expect(duration.isWholeDays()).toBe(true);
+		expect(duration.isPositive()).toBe(true);
+	});
+
+	it('parses and formats days and time-of-day parts', () => {
+		expect(IcsDuration.parse('P1DT2H3M4S').toIcsValue()).toBe('P1DT2H3M4S');
+		expect(IcsDuration.parse('PT1H').toIcsValue()).toBe('PT1H');
+		expect(IcsDuration.parse('+P2D').toIcsValue()).toBe('P2D');
+		expect(IcsDuration.parse('-PT15M').toIcsValue()).toBe('-PT15M');
+	});
+
+	it('distinguishes whole-day from time-of-day durations', () => {
+		expect(IcsDuration.parse('P2D').isWholeDays()).toBe(true);
+		expect(IcsDuration.parse('PT24H').isWholeDays()).toBe(false);
+		expect(IcsDuration.parse('PT1H').isWholeDays()).toBe(false);
+	});
+
+	it('treats zero and negative durations as non-positive', () => {
+		expect(IcsDuration.parse('PT0S').isPositive()).toBe(false);
+		expect(IcsDuration.parse('P0D').isPositive()).toBe(false);
+		expect(IcsDuration.parse('-PT15M').isPositive()).toBe(false);
+	});
+
+	it('rejects malformed duration values', () => {
+		expect(() => IcsDuration.parse('1D')).toThrow(/Invalid DURATION/);
+		expect(() => IcsDuration.parse('P')).toThrow(/Invalid DURATION/);
+		expect(() => IcsDuration.parse('P1DT')).toThrow(/Invalid DURATION/);
+	});
+
+	it('adds days and weeks to DATE values', () => {
+		const date = valueFromProperty('20260511', [{ name: 'VALUE', value: 'DATE' }]);
+		expect(IcsDuration.parse('P2D').addTo(date).toIcsValue()).toBe('20260513');
+		expect(IcsDuration.parse('P1W').addTo(date).toIcsValue()).toBe('20260518');
+		expect(IcsDuration.parse('-P1D').addTo(date).toIcsValue()).toBe('20260510');
+	});
+
+	it('rounds a DATE up when duration has time-of-day parts', () => {
+		const date = valueFromProperty('20260511', [{ name: 'VALUE', value: 'DATE' }]);
+		expect(IcsDuration.parse('PT1H').addTo(date).toIcsValue()).toBe('20260512');
+		expect(IcsDuration.parse('P1DT2H').addTo(date).toIcsValue()).toBe('20260513');
+	});
+
+	it('adds days and time parts to floating/TZID wall-clock digits', () => {
+		const floating = valueFromProperty('20260511T100000');
+		expect(IcsDuration.parse('PT1H30M').addTo(floating).toIcsValue()).toBe('20260511T113000');
+		expect(IcsDuration.parse('P1D').addTo(floating).toIcsValue()).toBe('20260512T100000');
+
+		const tzid = valueFromProperty('20260511T230000', [{ name: 'TZID', value: 'Europe/Warsaw' }]);
+		const shiftedTzid = IcsDuration.parse('PT2H').addTo(tzid);
+		expect(shiftedTzid.tzid).toBe('Europe/Warsaw');
+		expect(shiftedTzid.toIcsValue()).toBe('20260512T010000');
+	});
+
+	it('adds and subtracts time on UTC values preserving Z', () => {
+		const utc = valueFromProperty('20260511T230000Z');
+		expect(IcsDuration.parse('PT2H').addTo(utc).toIcsValue()).toBe('20260512T010000Z');
+		expect(IcsDuration.parse('-PT2H').addTo(utc).toIcsValue()).toBe('20260511T210000Z');
 	});
 });
 

@@ -1,10 +1,4 @@
-import {
-	findFirstVEvent,
-	IcsDateValue,
-	parseIcs,
-	patchEventCalendar,
-	serializeIcs,
-} from '../ics';
+import { findFirstVEvent, IcsDateValue, parseIcs, patchEventCalendar, serializeIcs } from '../ics';
 
 const FIXED_NOW = new Date('2026-08-01T12:00:00.000Z');
 
@@ -76,9 +70,7 @@ describe('Calendar ICS patchEventCalendar', () => {
 			vevent.properties.filter((p) => p.name.toUpperCase() === 'ATTENDEE').map((p) => p.value),
 		).toEqual(['mailto:a@example.com']);
 		expect(vevent.components.some((c) => c.name.toUpperCase() === 'VALARM')).toBe(true);
-		expect(result.calendar.components.some((c) => c.name.toUpperCase() === 'VTIMEZONE')).toBe(
-			true,
-		);
+		expect(result.calendar.components.some((c) => c.name.toUpperCase() === 'VTIMEZONE')).toBe(true);
 
 		const serialized = serializeIcs(result.calendar);
 		expect(serialized).toMatch(/SUMMARY:New title/);
@@ -194,11 +186,7 @@ END:VEVENT
 END:VCALENDAR`;
 
 		const ast = parseIcs(timed);
-		const result = patchEventCalendar(
-			ast,
-			{ timezone: 'Europe/Berlin' },
-			{ now: FIXED_NOW },
-		);
+		const result = patchEventCalendar(ast, { timezone: 'Europe/Berlin' }, { now: FIXED_NOW });
 
 		expect(result.changed).toBe(true);
 		const dtStart = lastProp('DTSTART', result.calendar)!;
@@ -289,7 +277,7 @@ END:VCALENDAR`;
 		expect(location.params).toEqual([{ name: 'LANGUAGE', value: 'pl' }]);
 	});
 
-	it('rejects date/timezone patches on DURATION-only events with a clear error', () => {
+	it('keeps DURATION when a timed DURATION-only event changes timezone', () => {
 		const durationOnly = `BEGIN:VCALENDAR
 BEGIN:VEVENT
 UID:duration@example.com
@@ -301,9 +289,129 @@ END:VEVENT
 END:VCALENDAR`;
 
 		const ast = parseIcs(durationOnly);
-		expect(() =>
-			patchEventCalendar(ast, { timezone: 'Europe/Berlin' }, { now: FIXED_NOW }),
-		).toThrow(/DURATION instead of DTEND/);
+		const result = patchEventCalendar(ast, { timezone: 'Europe/Berlin' }, { now: FIXED_NOW });
+
+		expect(result.changed).toBe(true);
+		const dtStart = lastProp('DTSTART', result.calendar)!;
+		expect(IcsDateValue.fromProperty(dtStart)?.tzid).toBe('Europe/Berlin');
+		expect(dtStart.value).toBe('20260511T120000');
+		expect(lastProp('DURATION', result.calendar)?.value).toBe('PT1H');
+		expect(lastProp('DTEND', result.calendar)).toBeUndefined();
+	});
+
+	it('writes new DTSTART and keeps DURATION on a timed DURATION-only event', () => {
+		const durationOnly = `BEGIN:VCALENDAR
+BEGIN:VEVENT
+UID:duration-start@example.com
+DTSTAMP:20260101T100000Z
+SUMMARY:Dur
+DTSTART:20260511T100000Z
+DURATION:PT1H
+END:VEVENT
+END:VCALENDAR`;
+
+		const ast = parseIcs(durationOnly);
+		const result = patchEventCalendar(
+			ast,
+			{ start: '2026-05-11T14:00:00.000Z' },
+			{ now: FIXED_NOW },
+		);
+
+		expect(result.changed).toBe(true);
+		expect(lastProp('DTSTART', result.calendar)?.value).toBe('20260511T140000Z');
+		expect(lastProp('DURATION', result.calendar)?.value).toBe('PT1H');
+	});
+
+	it('does not bump SEQUENCE when a kept DURATION is the only date-related field', () => {
+		const durationOnly = `BEGIN:VCALENDAR
+BEGIN:VEVENT
+UID:duration-noop@example.com
+DTSTAMP:20260101T100000Z
+SEQUENCE:3
+SUMMARY:Dur
+DTSTART:20260511T100000Z
+DURATION:PT1H
+END:VEVENT
+END:VCALENDAR`;
+
+		const ast = parseIcs(durationOnly);
+		const result = patchEventCalendar(
+			ast,
+			{ start: '2026-05-11T10:00:00.000Z' },
+			{ now: FIXED_NOW },
+		);
+
+		expect(result.changed).toBe(false);
+		expect(result.sequenceBumped).toBe(false);
+		expect(lastProp('SEQUENCE', result.calendar)?.value).toBe('3');
+		expect(lastProp('DURATION', result.calendar)?.value).toBe('PT1H');
+	});
+
+	it('keeps DURATION when converting to all-day with a whole-day duration', () => {
+		const durationOnly = `BEGIN:VCALENDAR
+BEGIN:VEVENT
+UID:duration-allday@example.com
+DTSTAMP:20260101T100000Z
+SUMMARY:Dur
+DTSTART:20260511T100000Z
+DURATION:P2D
+END:VEVENT
+END:VCALENDAR`;
+
+		const ast = parseIcs(durationOnly);
+		const result = patchEventCalendar(ast, { allDay: true }, { now: FIXED_NOW });
+
+		expect(result.changed).toBe(true);
+		const dtStart = lastProp('DTSTART', result.calendar)!;
+		expect(dtStart.params.some((p) => p.name.toUpperCase() === 'VALUE' && p.value === 'DATE')).toBe(
+			true,
+		);
+		expect(dtStart.value).toBe('20260511');
+		expect(lastProp('DURATION', result.calendar)?.value).toBe('P2D');
+		expect(lastProp('DTEND', result.calendar)).toBeUndefined();
+	});
+
+	it('computes DTEND and removes DURATION for all-day with a time-of-day duration', () => {
+		const durationOnly = `BEGIN:VCALENDAR
+BEGIN:VEVENT
+UID:duration-allday-hours@example.com
+DTSTAMP:20260101T100000Z
+SUMMARY:Dur
+DTSTART:20260511T100000Z
+DURATION:PT1H
+END:VEVENT
+END:VCALENDAR`;
+
+		const ast = parseIcs(durationOnly);
+		const result = patchEventCalendar(ast, { allDay: true }, { now: FIXED_NOW });
+
+		expect(result.changed).toBe(true);
+		const serialized = serializeIcs(result.calendar);
+		expect(serialized).toMatch(/DTSTART;VALUE=DATE:20260511/);
+		expect(serialized).toMatch(/DTEND;VALUE=DATE:20260512/);
+		expect(serialized).not.toMatch(/DURATION:/);
+	});
+
+	it('rejects a zero or negative DURATION without writing date changes', () => {
+		for (const duration of ['PT0S', '-PT1H']) {
+			const durationOnly = `BEGIN:VCALENDAR
+BEGIN:VEVENT
+UID:duration-invalid@example.com
+DTSTAMP:20260101T100000Z
+SUMMARY:Dur
+DTSTART:20260511T100000Z
+DURATION:${duration}
+END:VEVENT
+END:VCALENDAR`;
+
+			const ast = parseIcs(durationOnly);
+			expect(() =>
+				patchEventCalendar(ast, { timezone: 'Europe/Berlin' }, { now: FIXED_NOW }),
+			).toThrow(/must be positive/);
+			expect(lastProp('DTSTART', ast)?.value).toBe('20260511T100000Z');
+			expect(lastProp('DURATION', ast)?.value).toBe(duration);
+			expect(lastProp('DTEND', ast)).toBeUndefined();
+		}
 	});
 
 	it('writes DTEND and removes DURATION when End is provided on a DURATION-only event', () => {
@@ -318,11 +426,7 @@ END:VEVENT
 END:VCALENDAR`;
 
 		const ast = parseIcs(durationOnly);
-		const result = patchEventCalendar(
-			ast,
-			{ end: '2026-05-11T12:00:00.000Z' },
-			{ now: FIXED_NOW },
-		);
+		const result = patchEventCalendar(ast, { end: '2026-05-11T12:00:00.000Z' }, { now: FIXED_NOW });
 
 		expect(result.changed).toBe(true);
 		expect(lastProp('DTEND', result.calendar)?.value).toBe('20260511T120000Z');
@@ -342,9 +446,9 @@ END:VEVENT
 END:VCALENDAR`;
 
 		const ast = parseIcs(allDay);
-		expect(() =>
-			patchEventCalendar(ast, { allDay: false }, { now: FIXED_NOW }),
-		).toThrow(/Cannot turn off All Day without Start and End/);
+		expect(() => patchEventCalendar(ast, { allDay: false }, { now: FIXED_NOW })).toThrow(
+			/Cannot turn off All Day without Start and End/,
+		);
 	});
 
 	it('rejects timed Update when End is not after Start', () => {
@@ -382,11 +486,7 @@ END:VCALENDAR`;
 
 		const ast = parseIcs(allDay);
 		expect(() =>
-			patchEventCalendar(
-				ast,
-				{ start: '2026-05-15', end: '2026-05-10' },
-				{ now: FIXED_NOW },
-			),
+			patchEventCalendar(ast, { start: '2026-05-15', end: '2026-05-10' }, { now: FIXED_NOW }),
 		).toThrow(/End must be after Start/);
 	});
 
