@@ -8,6 +8,7 @@ import {
 	resolveCredentialName,
 } from '../shared/nextcloudCredentials';
 import type { NextcloudRequestContext } from '../shared/requestContext';
+import { IcsDateValue } from './ics';
 import type {
 	NextcloudCalendarOption,
 	NextcloudCredentialData,
@@ -19,7 +20,6 @@ export { resolveCredentialName } from '../shared/nextcloudCredentials';
 export {
 	buildICalendarPayload,
 	escapeIcsTextValue,
-	icsDateOrDateTimeToIso,
 	parseIcsEventVerbose,
 	unescapeIcsText,
 	unfoldIcsContent,
@@ -124,7 +124,7 @@ export function nodeDateToFilterMs(value: unknown): number | null {
 
 /** Format UTC milliseconds as CalDAV `time-range` stamp (`YYYYMMDDTHHMMSSZ`). */
 export function toCalDavUtcStamp(ms: number): string {
-	return new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+	return IcsDateValue.fromInstant(new Date(ms)).toIcsValue();
 }
 
 /** Nextcloud exposes calendars under `{base}/remote.php/dav/calendars/{username}/`. */
@@ -350,27 +350,18 @@ export function parseEventHrefsFromMultistatus(xml: string): string[] {
 /**
  * Parses the first VEVENT DTSTART value to UTC milliseconds.
  * Supports floating `YYYYMMDDTHHMMSS`, UTC `…Z`, and all-day `YYYYMMDD` / `VALUE=DATE`.
- * TZID values are parsed as if the wall time were UTC (limitation without a timezone database).
+ * TZID values are parsed as if the wall time were UTC (limitation without a timezone database,
+ * tracked in #121).
  */
 export function parseDtStartFromIcs(ics: string): number | undefined {
 	const dtstartLine = ics.match(/^DTSTART(?:;[^:]*)?:([^\r\n]+)/im)?.[1];
 	if (!dtstartLine) return undefined;
-	const value = dtstartLine.trim();
-	if (/^\d{8}$/.test(value)) {
-		const y = parseInt(value.slice(0, 4), 10);
-		const mo = parseInt(value.slice(4, 6), 10) - 1;
-		const d = parseInt(value.slice(6, 8), 10);
-		return Date.UTC(y, mo, d, 0, 0, 0, 0);
-	}
-	const m = value.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z)?$/);
-	if (!m) return undefined;
-	const y = parseInt(m[1], 10);
-	const mo = parseInt(m[2], 10) - 1;
-	const d = parseInt(m[3], 10);
-	const h = parseInt(m[4], 10);
-	const mi = parseInt(m[5], 10);
-	const s = parseInt(m[6], 10);
-	return Date.UTC(y, mo, d, h, mi, s, 0);
+	const parsed = IcsDateValue.fromProperty({
+		name: 'DTSTART',
+		params: [],
+		value: dtstartLine.trim(),
+	});
+	return parsed?.wallClockAsUtcMs();
 }
 
 /** One entry per calendar object response that references an `.ics` resource. */

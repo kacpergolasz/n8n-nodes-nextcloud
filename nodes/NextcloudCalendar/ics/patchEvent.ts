@@ -1,16 +1,10 @@
 import type { EventUpdatePatch } from '../EventInterface';
-import {
-	assertIcsEndAfterStart,
-	escapeIcsTextValue,
-	isoToFloatingIcsDateTimeInTzid,
-	isoToIcsDate,
-	isoToIcsDateTime,
-	tzidFromParams,
-	unescapeIcsText,
-	utcNowIcsDateTime,
-} from './dates';
+import { escapeIcsTextValue, unescapeIcsText } from './text';
 import { findFirstVEvent } from './parse';
 import type { IcsComponent, IcsProperty } from './types';
+import type { IcsDateMode } from './values/IcsDateValue';
+import { IcsDateValue } from './values/IcsDateValue';
+import { resolveEventRange } from './values/eventRange';
 
 export type PatchEventOptions = {
 	/** Override "now" for DTSTAMP (tests). */
@@ -56,6 +50,10 @@ function removeProp(vevent: IcsComponent, name: string): void {
 	vevent.properties = vevent.properties.filter((p) => p.name.toUpperCase() !== upper);
 }
 
+/**
+ * Today's all-day detection also honours a VALUE=DATE param on a DATE-TIME value,
+ * which `IcsDateValue.fromProperty` deliberately does not (it reads the value shape).
+ */
 function isAllDayProp(prop: IcsProperty | undefined): boolean {
 	if (!prop) return false;
 	if (
@@ -65,7 +63,7 @@ function isAllDayProp(prop: IcsProperty | undefined): boolean {
 	) {
 		return true;
 	}
-	return /^\d{8}$/.test(prop.value.trim());
+	return IcsDateValue.fromProperty(prop)?.kind === 'date';
 }
 
 function normalizeText(prop: IcsProperty | undefined): string {
@@ -73,62 +71,38 @@ function normalizeText(prop: IcsProperty | undefined): string {
 	return unescapeIcsText(prop.value);
 }
 
-function normalizeDateProp(prop: IcsProperty | undefined): string {
-	if (!prop) return '';
-	const allDay = isAllDayProp(prop);
-	const tzid = tzidFromParams(prop.params) ?? '';
-	return `${allDay ? 'DATE' : 'DATETIME'}|${tzid}|${prop.value.trim()}`;
+function toDateIso(digits: string): string {
+	return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
 }
 
-function existingValueAsIsoish(prop: IcsProperty): string {
-	const v = prop.value.trim();
-	if (/^\d{8}$/.test(v)) {
-		return `${v.slice(0, 4)}-${v.slice(4, 6)}-${v.slice(6, 8)}`;
+/**
+ * Re-express a stored property in the target mode.
+ * Unparseable stored values keep the old raw-input conversion path; a stored DATE
+ * under a timed patch keeps the mixed-value error callers saw before the value type.
+ */
+function existingValueInMode(prop: IcsProperty, mode: IcsDateMode): IcsDateValue {
+	const parsed = IcsDateValue.fromProperty(prop);
+	if (!parsed) {
+		return IcsDateValue.fromInput(prop.value.trim(), mode);
 	}
-	const m = v.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/);
-	if (m) {
-		const base = `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}`;
-		return m[7] === 'Z' ? `${base}Z` : base;
+	if (!mode.allDay && parsed.kind === 'date') {
+		throw new Error(`Invalid floating datetime for ICS conversion: ${toDateIso(parsed.digits)}`);
 	}
-	return v;
+	return parsed.withMode(mode);
 }
 
-function buildDtProp(
+function valueForMode(
+	input: string | undefined,
+	prop: IcsProperty | undefined,
 	name: 'DTSTART' | 'DTEND',
-	iso: string,
-	mode: { allDay: boolean; tzid?: string },
-): IcsProperty {
-	if (mode.allDay) {
-		return {
-			name,
-			params: [{ name: 'VALUE', value: 'DATE' }],
-			value: isoToIcsDate(iso),
-		};
-	}
-	if (mode.tzid) {
-		return {
-			name,
-			params: [{ name: 'TZID', value: mode.tzid }],
-			value: isoToFloatingIcsDateTimeInTzid(iso, mode.tzid),
-		};
-	}
-	return {
-		name,
-		params: [],
-		value: isoToIcsDateTime(iso),
-	};
-}
-
-/** RFC 5545 DATE DTEND is exclusive — bump YYYYMMDD by one calendar day. */
-function addOneIcsDate(yyyymmdd: string): string {
-	const y = Number(yyyymmdd.slice(0, 4));
-	const m = Number(yyyymmdd.slice(4, 6));
-	const d = Number(yyyymmdd.slice(6, 8));
-	const next = new Date(Date.UTC(y, m - 1, d + 1));
-	const yy = String(next.getUTCFullYear());
-	const mm = String(next.getUTCMonth() + 1).padStart(2, '0');
-	const dd = String(next.getUTCDate()).padStart(2, '0');
-	return `${yy}${mm}${dd}`;
+	mode: IcsDateMode,
+): IcsDateValue {
+	if (input !== undefined) return IcsDateValue.fromInput(input, mode);
+	if (prop && prop.value.trim()) return existingValueInMode(prop, mode);
+	throw new Error(
+		`Cannot apply Start, End, All Day, or Timezone: the event is missing ${name}. ` +
+			'Provide the missing value(s) under Update Fields, or ensure the stored ICS includes DTSTART and DTEND.',
+	);
 }
 
 function readSequence(vevent: IcsComponent): number {
@@ -141,7 +115,7 @@ function readSequence(vevent: IcsComponent): number {
 /**
  * Apply a partial Update Fields patch onto the first VEVENT in the calendar AST.
  * Preserves non-whitelist properties and nested components (VALARM, etc.).
- * Always refreshes DTSTAMP. Bumps SEQUENCE only when a whitelist field actually changes.
+ * Always refreshes DTSTAMP. Bumps SEQUENCE only when a whitelist field actually changed.
  * Never modifies UID.
  */
 export function patchEventCalendar(
@@ -197,6 +171,7 @@ export function patchEventCalendar(
 	if (touchesDates) {
 		const curStart = lastProp(vevent, 'DTSTART');
 		const curEnd = lastProp(vevent, 'DTEND');
+		const curStartValue = curStart ? IcsDateValue.fromProperty(curStart) : undefined;
 		const currentAllDay = isAllDayProp(curStart);
 		const nextAllDay = patch.allDay !== undefined ? patch.allDay : currentAllDay;
 
@@ -206,14 +181,9 @@ export function patchEventCalendar(
 		} else if (patch.timezone !== undefined) {
 			const trimmed = patch.timezone.trim();
 			// Empty/whitespace = omit (keep current TZID), matching Update Fields UI copy.
-			nextTzid =
-				trimmed.length > 0
-					? trimmed
-					: curStart
-						? tzidFromParams(curStart.params)
-						: undefined;
+			nextTzid = trimmed.length > 0 ? trimmed : curStartValue?.tzid;
 		} else {
-			nextTzid = curStart ? tzidFromParams(curStart.params) : undefined;
+			nextTzid = curStartValue?.tzid;
 		}
 
 		// All-day DATE values reused as timed DATE-TIME would emit bare YYYYMMDD (invalid RFC 5545).
@@ -224,12 +194,12 @@ export function patchEventCalendar(
 			);
 		}
 
-		const startIso = patch.start ?? (curStart ? existingValueAsIsoish(curStart) : undefined);
-		const endIso = patch.end ?? (curEnd ? existingValueAsIsoish(curEnd) : undefined);
+		const hasStart = patch.start !== undefined || Boolean(curStart?.value.trim());
+		const hasEnd = patch.end !== undefined || Boolean(curEnd?.value.trim());
 
-		if (!startIso || !endIso) {
+		if (!hasStart || !hasEnd) {
 			const hasDuration = Boolean(lastProp(vevent, 'DURATION'));
-			if (!endIso && hasDuration) {
+			if (!hasEnd && hasDuration) {
 				throw new Error(
 					'This calendar event uses DURATION instead of DTEND. ' +
 						'Update Fields cannot change Start, End, All Day, or Timezone unless you also set End ' +
@@ -238,30 +208,27 @@ export function patchEventCalendar(
 				);
 			}
 			const missing: string[] = [];
-			if (!startIso) missing.push('DTSTART');
-			if (!endIso) missing.push('DTEND');
+			if (!hasStart) missing.push('DTSTART');
+			if (!hasEnd) missing.push('DTEND');
 			throw new Error(
 				`Cannot apply Start, End, All Day, or Timezone: the event is missing ${missing.join(' and ')}. ` +
 					'Provide the missing value(s) under Update Fields, or ensure the stored ICS includes DTSTART and DTEND.',
 			);
 		}
 
-		const newStart = buildDtProp('DTSTART', startIso, { allDay: nextAllDay, tzid: nextTzid });
-		let newEnd = buildDtProp('DTEND', endIso, { allDay: nextAllDay, tzid: nextTzid });
+		const mode: IcsDateMode = { allDay: nextAllDay, tzid: nextTzid };
+		const newStart = valueForMode(patch.start, curStart, 'DTSTART', mode);
+		const newEnd = valueForMode(patch.end, curEnd, 'DTEND', mode);
 
-		// Same-day timed → all-day yields identical DATE values; exclusive DTEND needs +1 day.
-		if (nextAllDay && newEnd.value === newStart.value) {
-			newEnd = { ...newEnd, value: addOneIcsDate(newStart.value) };
-		}
+		const range = resolveEventRange(newStart, newEnd);
+		const curEndValue = curEnd ? IcsDateValue.fromProperty(curEnd) : undefined;
 
-		assertIcsEndAfterStart(newStart.value, newEnd.value);
-
-		if (normalizeDateProp(curStart) !== normalizeDateProp(newStart)) {
-			setProp(vevent, newStart);
+		if (!curStartValue || !curStartValue.equals(range.start)) {
+			setProp(vevent, range.start.toProperty('DTSTART'));
 			changed = true;
 		}
-		if (normalizeDateProp(curEnd) !== normalizeDateProp(newEnd)) {
-			setProp(vevent, newEnd);
+		if (!curEndValue || !curEndValue.equals(range.end)) {
+			setProp(vevent, range.end.toProperty('DTEND'));
 			changed = true;
 		}
 
@@ -273,11 +240,7 @@ export function patchEventCalendar(
 	}
 
 	// Always refresh DTSTAMP on write
-	setProp(vevent, {
-		name: 'DTSTAMP',
-		params: [],
-		value: utcNowIcsDateTime(options.now),
-	});
+	setProp(vevent, IcsDateValue.fromInstant(options.now ?? new Date()).toProperty('DTSTAMP'));
 
 	let sequenceBumped = false;
 	if (changed) {
