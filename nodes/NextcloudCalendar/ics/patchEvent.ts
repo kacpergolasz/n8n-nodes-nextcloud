@@ -172,6 +172,7 @@ export function patchEventCalendar(
 		const curStart = lastProp(vevent, 'DTSTART');
 		const curEnd = lastProp(vevent, 'DTEND');
 		const curStartValue = curStart ? IcsDateValue.fromProperty(curStart) : undefined;
+		const curStartTzid = curStart ? IcsDateValue.tzidFromParams(curStart.params) : undefined;
 		const currentAllDay = isAllDayProp(curStart);
 		const nextAllDay = patch.allDay !== undefined ? patch.allDay : currentAllDay;
 
@@ -181,9 +182,9 @@ export function patchEventCalendar(
 		} else if (patch.timezone !== undefined) {
 			const trimmed = patch.timezone.trim();
 			// Empty/whitespace = omit (keep current TZID), matching Update Fields UI copy.
-			nextTzid = trimmed.length > 0 ? trimmed : curStartValue?.tzid;
+			nextTzid = trimmed.length > 0 ? trimmed : curStartTzid;
 		} else {
-			nextTzid = curStartValue?.tzid;
+			nextTzid = curStartTzid;
 		}
 
 		// All-day DATE values reused as timed DATE-TIME would emit bare YYYYMMDD (invalid RFC 5545).

@@ -36,7 +36,7 @@ function projectDateProp(prop: IcsProperty): string | undefined {
 }
 
 function propTzid(prop: IcsProperty): string | undefined {
-	return IcsDateValue.fromProperty(prop)?.tzid;
+	return IcsDateValue.tzidFromParams(prop.params);
 }
 
 /**
