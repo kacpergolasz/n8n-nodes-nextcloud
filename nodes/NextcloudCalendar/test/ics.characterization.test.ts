@@ -495,7 +495,7 @@ describe('ICS characterization: Update pairs, bumps, no-op and guards', () => {
 		`);
 	});
 
-	it('locks the DURATION-only guard message', () => {
+	it('locks the positive DURATION guard message', () => {
 		const durationOnly = `BEGIN:VCALENDAR
 VERSION:2.0
 BEGIN:VEVENT
@@ -503,14 +503,14 @@ UID:duration@example.com
 DTSTAMP:20260101T100000Z
 SUMMARY:Dur
 DTSTART:20260511T100000Z
-DURATION:PT1H
+DURATION:PT0S
 END:VEVENT
 END:VCALENDAR`;
 		const message = errorMessageOf(() =>
 			patchEventCalendar(parseIcs(durationOnly), { timezone: 'Europe/Berlin' }, { now: FIXED_NOW }),
 		);
 		expect(message).toMatchInlineSnapshot(
-			`"This calendar event uses DURATION instead of DTEND. Update Fields cannot change Start, End, All Day, or Timezone unless you also set End (which writes DTEND and removes DURATION). Add End under Update Fields, or open the event in Nextcloud Calendar so it is stored with DTEND instead of DURATION. Summary, Description, and Location updates still work."`,
+			`"Cannot apply Start, End, All Day, or Timezone: the event's DURATION (PT0S) must be positive."`,
 		);
 	});
 
