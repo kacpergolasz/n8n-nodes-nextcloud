@@ -21,7 +21,7 @@ All Day offers **Keep Current** (default) / **All Day** / **Timed**. Keep Curren
 | Decision | Choice | Why (1 sentence) |
 | --- | --- | --- |
 | Change id | New change `calendar-allday-update-default`, not `suite-partial-update` | The dispatched id is archived (PR #110) and its remote branch blocks `suite-partial-update/plan` (PR thread Q0, resolved). |
-| Fix shape | Three-value option Keep Current / All Day / Timed (provisional — PR thread Q1) | Makes intent explicit instead of guessing it from which other fields are set. |
+| Fix shape | Three-value option Keep Current / All Day / Timed (PR thread Q1, Kacper: 1) | Makes intent explicit instead of guessing it from which other fields are set. |
 | Legacy saved booleans | Accepted with their old meaning | A8: existing workflows keep working. |
 | Where the fix lives | UI option + `parseUpdateFields`; `EventUpdatePatch.allDay` stays boolean | A4: internal model stays neutral; the patcher is already correct. |
 | Test level | Execute-level `eventUpdate` unit test with stubbed HTTP; no new live e2e | Q1/Q2: production path, scriptable; Update already has e2e and Create cannot make all-day events (PR thread Q2, resolved). |
@@ -49,7 +49,6 @@ UI option (`keep` | `allDay` | `timed`, legacy `true` | `false`) → `parseUpdat
 ## Open Risks & Assumptions
 
 - The n8n editor may mark a saved boolean `allDay` as an invalid option until the user re-picks it; runtime still honours it (checked in tests; editor check is manual 1.7).
-- Q1 is open: if Kacper prefers keeping the boolean and ignoring `false` unless Start and End are set, the parser change shrinks, the UI change disappears, and the test cases change.
 
 ## Success Criteria (Summary)
 
