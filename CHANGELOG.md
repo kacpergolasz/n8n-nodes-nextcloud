@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Calendar Update Fields **All Day** is now a **Keep Current** (default) / **All Day** / **Timed** option; saved boolean values, and expressions that return a boolean, `"true"`/`"false"` or `1`/`0`, keep their old meaning.
 - Calendar: a full URL in **Calendar** must be on the same server (protocol, host and port) as the credential's Base URL.
+- Calendar Update on `DURATION`-only events can now change Start, All Day or Timezone without End: `DURATION` is kept for timed events and whole-day all-day events. Switching to all-day with a time-of-day `DURATION` writes `DTEND` (Start + `DURATION`, rounded up to whole days) and removes `DURATION`. A zero, negative or malformed `DURATION` gives a clear error. Setting End still writes `DTEND` and removes `DURATION`.
 
 ### Security
 
