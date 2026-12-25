@@ -1,28 +1,19 @@
 import type { IDataObject } from 'n8n-workflow';
 
-import { icsDateOrDateTimeToIso, paramsToParamPart, tzidFromParams, unescapeIcsText } from './dates';
+import { unescapeIcsText } from './text';
 import { findFirstVEvent, parseIcs } from './parse';
 import type { IcsComponent, IcsProperty } from './types';
+import { IcsDateValue } from './values/IcsDateValue';
 
 export type { IcsComponent, IcsParam, IcsProperty } from './types';
 export { buildICalendarPayload, buildMinimalEventCalendar } from './build';
-export {
-	escapeIcsTextValue,
-	icsDateOrDateTimeToIso,
-	isoToFloatingIcsDateTime,
-	isoToFloatingIcsDateTimeInTzid,
-	isoToIcsDate,
-	isoToIcsDateTime,
-	paramsToParamPart,
-	tzidFromParams,
-	unescapeIcsText,
-	unfoldIcsContent,
-	utcNowIcsDateTime,
-} from './dates';
+export { escapeIcsTextValue, unescapeIcsText, unfoldIcsContent } from './text';
 export { findFirstVEvent, parseIcs } from './parse';
 export { patchEventCalendar } from './patchEvent';
 export type { PatchEventOptions, PatchEventResult } from './patchEvent';
 export { foldIcsLine, serializeIcs } from './serialize';
+export { IcsDateValue } from './values/IcsDateValue';
+export { resolveEventRange } from './values/eventRange';
 
 function lastByName(vevent: IcsComponent): Map<string, IcsProperty> {
 	const map = new Map<string, IcsProperty>();
@@ -35,6 +26,17 @@ function lastByName(vevent: IcsComponent): Map<string, IcsProperty> {
 function allByName(vevent: IcsComponent, name: string): IcsProperty[] {
 	const upper = name.toUpperCase();
 	return vevent.properties.filter((p) => p.name.toUpperCase() === upper);
+}
+
+function projectDateProp(prop: IcsProperty): string | undefined {
+	const parsed = IcsDateValue.fromProperty(prop);
+	if (parsed) return parsed.toGetOutput();
+	const raw = prop.value.trim();
+	return raw.length > 0 ? raw : undefined;
+}
+
+function propTzid(prop: IcsProperty): string | undefined {
+	return IcsDateValue.fromProperty(prop)?.tzid;
 }
 
 /**
@@ -54,31 +56,29 @@ export function projectVEventVerbose(vevent: IcsComponent): IDataObject {
 
 	const dtStart = last.get('DTSTART');
 	if (dtStart) {
-		const paramPart = paramsToParamPart(dtStart.params);
-		setIf('date_start', icsDateOrDateTimeToIso(paramPart, dtStart.value));
-		setIf('start_tzid', tzidFromParams(dtStart.params));
+		setIf('date_start', projectDateProp(dtStart));
+		setIf('start_tzid', propTzid(dtStart));
 	}
 
 	const dtEnd = last.get('DTEND');
 	if (dtEnd) {
-		const paramPart = paramsToParamPart(dtEnd.params);
-		setIf('date_end', icsDateOrDateTimeToIso(paramPart, dtEnd.value));
-		setIf('end_tzid', tzidFromParams(dtEnd.params));
+		setIf('date_end', projectDateProp(dtEnd));
+		setIf('end_tzid', propTzid(dtEnd));
 	}
 
 	const created = last.get('CREATED');
 	if (created) {
-		setIf('created_at', icsDateOrDateTimeToIso(paramsToParamPart(created.params), created.value));
+		setIf('created_at', projectDateProp(created));
 	}
 
 	const lastMod = last.get('LAST-MODIFIED');
 	if (lastMod) {
-		setIf('updated_at', icsDateOrDateTimeToIso(paramsToParamPart(lastMod.params), lastMod.value));
+		setIf('updated_at', projectDateProp(lastMod));
 	}
 
 	const dtStamp = last.get('DTSTAMP');
 	if (dtStamp) {
-		setIf('dtstamp', icsDateOrDateTimeToIso(paramsToParamPart(dtStamp.params), dtStamp.value));
+		setIf('dtstamp', projectDateProp(dtStamp));
 	}
 
 	const summary = last.get('SUMMARY');
@@ -107,8 +107,8 @@ export function projectVEventVerbose(vevent: IcsComponent): IDataObject {
 
 	const rid = last.get('RECURRENCE-ID');
 	if (rid) {
-		setIf('recurrence_id', icsDateOrDateTimeToIso(paramsToParamPart(rid.params), rid.value));
-		setIf('recurrence_id_tzid', tzidFromParams(rid.params));
+		setIf('recurrence_id', projectDateProp(rid));
+		setIf('recurrence_id_tzid', propTzid(rid));
 	}
 
 	const cls = last.get('CLASS');

@@ -1,7 +1,9 @@
 import type { NextcloudEventInput } from '../EventInterface';
-import { assertIcsEndAfterStart, escapeIcsTextValue, isoToIcsDateTime, utcNowIcsDateTime } from './dates';
+import { escapeIcsTextValue } from './text';
 import { serializeIcs } from './serialize';
 import type { IcsComponent, IcsProperty } from './types';
+import { IcsDateValue } from './values/IcsDateValue';
+import { resolveEventRange } from './values/eventRange';
 
 function sanitizeFileNamePart(value: string): string {
 	return value.replace(/[^a-zA-Z0-9_-]/g, '-');
@@ -21,15 +23,15 @@ function rawProp(name: string, value: string): IcsProperty {
  */
 export function buildMinimalEventCalendar(input: NextcloudEventInput, uid?: string): IcsComponent {
 	const uidValue = uid ?? `${Date.now()}-${sanitizeFileNamePart(input.summary)}@n8n-nextcloud`;
-	const dtStart = isoToIcsDateTime(input.start);
-	const dtEnd = isoToIcsDateTime(input.end);
-	assertIcsEndAfterStart(dtStart, dtEnd);
+	const start = IcsDateValue.fromInput(input.start, { allDay: false });
+	const end = IcsDateValue.fromInput(input.end, { allDay: false });
+	const range = resolveEventRange(start, end);
 
 	const properties: IcsProperty[] = [
 		rawProp('UID', uidValue),
-		rawProp('DTSTAMP', utcNowIcsDateTime()),
-		rawProp('DTSTART', dtStart),
-		rawProp('DTEND', dtEnd),
+		IcsDateValue.fromInstant(new Date()).toProperty('DTSTAMP'),
+		range.start.toProperty('DTSTART'),
+		range.end.toProperty('DTEND'),
 		textProp('SUMMARY', input.summary),
 	];
 
