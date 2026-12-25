@@ -33,7 +33,7 @@ Verify: `npm test`, `npm run lint`, `npm run lint:safety`, `npm run build` green
 ## What We're NOT Doing
 
 - No change to the patcher's guard or to `EventUpdatePatch` (internal model stays `boolean | undefined`).
-- No heuristic that guesses intent from which other fields are present (e.g. "flip only when Start and End are both set") — see Q1 for why.
+- No heuristic that guesses intent from which other fields are present (e.g. "flip only when Start and End are both set") — rejected in PR thread Q1 (it still guesses: an all-day event moved with Start + End would silently become timed).
 - No All Day on **Create** (Create stays timed-only).
 - No live e2e for the all-day path: Create cannot make an all-day event, so the e2e would need a raw CalDAV seed helper; the Update path already has e2e coverage and the bug is in pure parse logic covered by the execute-level unit test (Q2, Q3 rules, see PR thread Q2).
 - No audit of other boolean Update Fields across the suite (Files share `publicUpload` is a sparse setter where `false` is a valid explicit value, not a mode switch guarded by a throw).
@@ -41,7 +41,7 @@ Verify: `npm test`, `npm run lint`, `npm run lint:safety`, `npm run build` green
 
 ## Implementation Approach
 
-Replace the boolean **All Day** option with a three-value option (provisional — PR thread Q1):
+Replace the boolean **All Day** option with a three-value option (decided — PR thread Q1, answer 1):
 
 | Value | Label | Meaning | Patch |
 |---|---|---|---|
