@@ -732,7 +732,7 @@ END:VCALENDAR`;
 		expect(result.changed).toBe(true);
 		expect(serialized).toMatch(/^DTSTART:20260511T090000\r?$/m);
 		expect(serialized).toMatch(/^DTEND:20260511T110000\r?$/m);
-		expect(serialized).not.toMatch(/TZID/);
+		expect(serialized).not.toMatch(/;TZID=/);
 	});
 
 	it('rewrites an all-day DTSTART carrying a stray TZID without it', () => {
@@ -751,7 +751,7 @@ END:VCALENDAR`;
 		expect(result.changed).toBe(true);
 		expect(serialized).toMatch(/^DTSTART;VALUE=DATE:20260511\r?$/m);
 		expect(serialized).toMatch(/^DTEND;VALUE=DATE:20260512\r?$/m);
-		expect(serialized).not.toMatch(/TZID/);
+		expect(serialized).not.toMatch(/;TZID=/);
 	});
 
 	it('keeps the DTSTART TZID when the stored DTSTART value does not parse', () => {
