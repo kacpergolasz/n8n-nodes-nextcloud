@@ -122,10 +122,15 @@ export const eventDescription: INodeProperties[] = [
 			{
 				displayName: 'All Day',
 				name: 'allDay',
-				type: 'boolean',
-				default: false,
+				type: 'options',
+				default: 'keep',
+				options: [
+					{ name: 'Keep Current', value: 'keep' },
+					{ name: 'All Day', value: 'allDay' },
+					{ name: 'Timed', value: 'timed' },
+				],
 				description:
-					'Whether the event is an all-day event. When true, start/end are stored as dates only.',
+					'Event date mode. Keep Current leaves the stored mode unchanged. Timed on an all-day event needs Start and End.',
 			},
 			{
 				displayName: 'Description',

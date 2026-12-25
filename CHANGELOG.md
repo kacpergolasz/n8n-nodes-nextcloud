@@ -12,8 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - OAuth2 support on the **Files**, **Deck** and **News** action nodes: the same **Authentication** selector as Calendar (default **Basic Auth**), credential-aware request routing, pickers, and OAuth2 error scrubbing. Triggers remain Basic Auth only (follow-up: #87).
 - Live Docker e2e coverage for Files, Deck and News: one representative operation per app under OAuth2, Basic Auth regression, and token/client-secret leak checks (including an authentication failure).
 
+### Changed
+
+- Calendar Update Fields **All Day** is now a **Keep Current** (default) / **All Day** / **Timed** option; saved boolean values keep their old meaning.
+
 ### Fixed
 
+- Calendar Update: adding **All Day** to Update Fields without changing it no longer fails the update on all-day events.
 - Deck responses accept new server fields (e.g. `teamId`, `shareToken`, `externalId`) instead of rejecting them.
 - News requests send `OCS-APIRequest: true` so OAuth2 Bearer sessions pass Nextcloud's CORS middleware on write routes.
 
