@@ -372,10 +372,10 @@ No stored data changes. Phase 3 changes ICS only for DURATION-only events that t
 
 #### Automated
 
-- [ ] 1.1 Unit tests pass: `npm run test`
-- [ ] 1.2 Lint passes: `npm run lint` and `npm run lint:safety`
-- [ ] 1.3 Build passes: `npm run build`
-- [ ] 1.4 Characterization snapshots are written against the unchanged callers
+- [x] 1.1 Unit tests pass: `npm run test` — 1e98e72
+- [x] 1.2 Lint passes: `npm run lint` and `npm run lint:safety` — 1e98e72
+- [x] 1.3 Build passes: `npm run build` — 1e98e72
+- [x] 1.4 Characterization snapshots are written against the unchanged callers — 1e98e72
 
 ### Phase 2: Migrate Calendar callers
 
