@@ -1,9 +1,9 @@
 import {
 	findFirstVEvent,
+	IcsDateValue,
 	parseIcs,
 	patchEventCalendar,
 	serializeIcs,
-	tzidFromParams,
 } from '../ics';
 
 const FIXED_NOW = new Date('2026-08-01T12:00:00.000Z');
@@ -146,7 +146,7 @@ END:VCALENDAR`;
 			true,
 		);
 		expect(dtStart.value).toBe('20260511');
-		expect(tzidFromParams(dtStart.params)).toBeUndefined();
+		expect(IcsDateValue.fromProperty(dtStart)?.tzid).toBeUndefined();
 
 		const serialized = serializeIcs(result.calendar);
 		expect(serialized).toMatch(/DTSTART;VALUE=DATE:20260511/);
@@ -177,7 +177,7 @@ END:VCALENDAR`;
 
 		expect(result.changed).toBe(true);
 		const dtStart = lastProp('DTSTART', result.calendar)!;
-		expect(tzidFromParams(dtStart.params)).toBe('Europe/Warsaw');
+		expect(IcsDateValue.fromProperty(dtStart)?.tzid).toBe('Europe/Warsaw');
 		expect(dtStart.value).toBe('20260511T140000');
 		expect(lastProp('UID', result.calendar)?.value).toBe('rich-event-uid@example.com');
 	});
@@ -202,7 +202,7 @@ END:VCALENDAR`;
 
 		expect(result.changed).toBe(true);
 		const dtStart = lastProp('DTSTART', result.calendar)!;
-		expect(tzidFromParams(dtStart.params)).toBe('Europe/Berlin');
+		expect(IcsDateValue.fromProperty(dtStart)?.tzid).toBe('Europe/Berlin');
 		// 10:00 UTC on 2026-05-11 → 12:00 CEST in Europe/Berlin
 		expect(dtStart.value).toBe('20260511T120000');
 		expect(lastProp('DTEND', result.calendar)?.value).toBe('20260511T130000');
@@ -221,7 +221,7 @@ END:VCALENDAR`;
 
 		expect(result.changed).toBe(true);
 		const dtStart = lastProp('DTSTART', result.calendar)!;
-		expect(tzidFromParams(dtStart.params)).toBe('Europe/Warsaw');
+		expect(IcsDateValue.fromProperty(dtStart)?.tzid).toBe('Europe/Warsaw');
 		// 12:00 UTC → 14:00 CEST in Europe/Warsaw
 		expect(dtStart.value).toBe('20260511T140000');
 		expect(lastProp('DTEND', result.calendar)?.value).toBe('20260511T150000');
@@ -233,7 +233,7 @@ END:VCALENDAR`;
 
 		expect(result.changed).toBe(false);
 		const dtStart = lastProp('DTSTART', result.calendar)!;
-		expect(tzidFromParams(dtStart.params)).toBe('Europe/Warsaw');
+		expect(IcsDateValue.fromProperty(dtStart)?.tzid).toBe('Europe/Warsaw');
 		expect(dtStart.value).toBe('20260511T100000');
 	});
 
