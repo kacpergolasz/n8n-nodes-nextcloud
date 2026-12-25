@@ -102,6 +102,11 @@ export class IcsDateValue {
 		return new IcsDateValue('floating', digits, tzid);
 	}
 
+	/** TZID param of a property, read even when its value does not parse (Get, Update). */
+	static tzidFromParams(params: IcsParam[]): string | undefined {
+		return readTzid(params);
+	}
+
 	/** Convert an n8n ISO-8601-like dateTime input to an ICS value using the given mode. */
 	static fromInput(iso: string, mode: IcsDateMode): IcsDateValue {
 		const trimmed = iso.trim();
@@ -194,8 +199,10 @@ export class IcsDateValue {
 	 * `date` values cannot become timed through this method (callers guard before calling).
 	 */
 	withMode(mode: IcsDateMode): IcsDateValue {
+		// The target mode decides the TZID: a stored TZID the caller does not pass is dropped,
+		// as the pre-value-type ISO round-trip did (Update passes DTSTART's TZID to keep it).
 		if (mode.allDay) {
-			if (this.kind === 'date') return this;
+			if (this.kind === 'date' && !this.tzid) return this;
 			return new IcsDateValue('date', this.digits.slice(0, 8), undefined);
 		}
 		if (this.kind === 'date') {
@@ -208,8 +215,8 @@ export class IcsDateValue {
 		}
 		const tzid = normalizeTzid(mode.tzid);
 		if (!tzid) {
-			// No TZID target: floating values (including a stored TZID) stay as they are.
-			return this;
+			// No TZID target: floating digits stay as they are, without a TZID.
+			return this.tzid ? new IcsDateValue(this.kind, this.digits, undefined) : this;
 		}
 		// Floating wall-clock digits are rebound to the target TZID unchanged.
 		return new IcsDateValue('floating', this.digits, tzid);
