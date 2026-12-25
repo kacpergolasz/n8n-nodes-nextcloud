@@ -72,6 +72,13 @@ describe('IcsDateValue.fromProperty', () => {
 		expect(IcsDateValue.fromProperty(prop('not-a-date'))).toBeUndefined();
 		expect(IcsDateValue.fromProperty(prop(''))).toBeUndefined();
 	});
+
+	it('projects DATE and UTC datetime through toGetOutput', () => {
+		expect(valueFromProperty('20260510', [{ name: 'VALUE', value: 'DATE' }]).toGetOutput()).toBe(
+			'2026-05-10T00:00:00Z',
+		);
+		expect(valueFromProperty('20260510T090000Z').toGetOutput()).toBe('2026-05-10T09:00:00Z');
+	});
 });
 
 describe('IcsDateValue.fromInput', () => {

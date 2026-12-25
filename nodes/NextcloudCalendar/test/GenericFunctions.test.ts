@@ -8,7 +8,6 @@ import {
 	eventIdFromCalDavHref,
 	getCredentials,
 	parseCalendarsFromXml,
-	icsDateOrDateTimeToIso,
 	nodeDateToFilterMs,
 	parseDtStartFromIcs,
 	parseEventHrefAndIcsFromMultistatus,
@@ -293,11 +292,6 @@ END:VCALENDAR`);
 
 		expect(parsed.date_start).toBe('2026-05-11T10:00:00');
 		expect(parsed.start_tzid).toBe('Europe/Warsaw');
-	});
-
-	it('icsDateOrDateTimeToIso handles DATE and UTC datetime', () => {
-		expect(icsDateOrDateTimeToIso(';VALUE=DATE', '20260510')).toBe('2026-05-10T00:00:00Z');
-		expect(icsDateOrDateTimeToIso('', '20260510T090000Z')).toBe('2026-05-10T09:00:00Z');
 	});
 
 	it('parses DTSTART from ICS (UTC, floating, date-only)', () => {

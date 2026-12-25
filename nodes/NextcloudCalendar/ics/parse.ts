@@ -1,4 +1,4 @@
-import { unfoldIcsContent } from './dates';
+import { unfoldIcsContent } from './text';
 import type { IcsComponent, IcsParam, IcsProperty } from './types';
 
 function parseParams(paramSegment: string): IcsParam[] {
