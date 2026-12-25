@@ -119,6 +119,25 @@ describe('eventUpdate Update Fields allDay', () => {
 		expect(httpRequestWithAuthentication).toHaveBeenCalledTimes(1);
 	});
 
+	it('switches an all-day event to timed when Timed comes with Start and End', async () => {
+		const { context, putBodies } = createMockContext({
+			ics: ALL_DAY_ICS,
+			updateFields: {
+				allDay: 'timed',
+				start: '2026-05-11T10:00:00.000Z',
+				end: '2026-05-11T11:00:00.000Z',
+			},
+		});
+
+		const item = await eventUpdate(context, OP_CONTEXT);
+
+		expect(item.json.updated).toBe(true);
+		expect(putBodies).toHaveLength(1);
+		expect(putBodies[0]).toMatch(/DTSTART:20260511T100000Z/);
+		expect(putBodies[0]).toMatch(/DTEND:20260511T110000Z/);
+		expect(putBodies[0]).not.toMatch(/VALUE=DATE/);
+	});
+
 	it('keeps the legacy false boolean meaning on an all-day event', async () => {
 		const { context, httpRequestWithAuthentication } = createMockContext({
 			ics: ALL_DAY_ICS,
