@@ -226,14 +226,36 @@ describe('IcsDateValue.withMode', () => {
 		expect(result.toIcsValue()).toBe('20260510');
 	});
 
-	it('floating with TZID Y → timed without TZID keeps TZID Y', () => {
+	it('floating with TZID Y → timed without TZID keeps digits and drops TZID Y', () => {
+		// Update keeps TZID Y by passing DTSTART's TZID as the target mode.
 		const floating = valueFromProperty('20260510T233000', [
 			{ name: 'TZID', value: 'Europe/Warsaw' },
 		]);
 		const result = floating.withMode({ allDay: false });
 		expect(result.kind).toBe('floating');
-		expect(result.tzid).toBe('Europe/Warsaw');
+		expect(result.tzid).toBeUndefined();
 		expect(result.toIcsValue()).toBe('20260510T233000');
+	});
+
+	it('utc with a stray TZID → timed without TZID drops the TZID', () => {
+		const utc = valueFromProperty('20260510T233000Z', [
+			{ name: 'TZID', value: 'Europe/Warsaw' },
+		]);
+		const result = utc.withMode({ allDay: false });
+		expect(result.kind).toBe('utc');
+		expect(result.tzid).toBeUndefined();
+		expect(result.toIcsValue()).toBe('20260510T233000Z');
+	});
+
+	it('date with a stray TZID → all-day drops the TZID', () => {
+		const date = valueFromProperty('20260510', [
+			{ name: 'TZID', value: 'Europe/Warsaw' },
+			{ name: 'VALUE', value: 'DATE' },
+		]);
+		const result = date.withMode({ allDay: true });
+		expect(result.kind).toBe('date');
+		expect(result.tzid).toBeUndefined();
+		expect(result.toIcsValue()).toBe('20260510');
 	});
 
 	it('floating with TZID Y → timed in TZID X keeps digits and rebinds TZID', () => {

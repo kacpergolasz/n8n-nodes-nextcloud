@@ -714,3 +714,78 @@ END:VCALENDAR`;
 		`);
 	});
 });
+
+describe('ICS characterization: stored TZID params (phase 2 review F1, F2)', () => {
+	it('drops a DTEND TZID when DTSTART has none (target mode decides the TZID)', () => {
+		const ics = `BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+UID:end-tzid@example.com
+DTSTAMP:20260101T100000Z
+SEQUENCE:2
+SUMMARY:End TZID only
+DTSTART:20260511T100000
+DTEND;TZID=Europe/Warsaw:20260511T110000
+END:VEVENT
+END:VCALENDAR`;
+		const { result, serialized } = patchSerialized(ics, { start: '2026-05-11T09:00:00' });
+		expect(result.changed).toBe(true);
+		expect(serialized).toMatch(/^DTSTART:20260511T090000\r?$/m);
+		expect(serialized).toMatch(/^DTEND:20260511T110000\r?$/m);
+		expect(serialized).not.toMatch(/;TZID=/);
+	});
+
+	it('rewrites an all-day DTSTART carrying a stray TZID without it', () => {
+		const ics = `BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+UID:date-tzid@example.com
+DTSTAMP:20260101T100000Z
+SEQUENCE:2
+SUMMARY:All-day with TZID
+DTSTART;TZID=Europe/Warsaw;VALUE=DATE:20260511
+DTEND;VALUE=DATE:20260512
+END:VEVENT
+END:VCALENDAR`;
+		const { result, serialized } = patchSerialized(ics, { allDay: true });
+		expect(result.changed).toBe(true);
+		expect(serialized).toMatch(/^DTSTART;VALUE=DATE:20260511\r?$/m);
+		expect(serialized).toMatch(/^DTEND;VALUE=DATE:20260512\r?$/m);
+		expect(serialized).not.toMatch(/;TZID=/);
+	});
+
+	it('keeps the DTSTART TZID when the stored DTSTART value does not parse', () => {
+		const ics = `BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+UID:raw-start@example.com
+DTSTAMP:20260101T100000Z
+SEQUENCE:2
+SUMMARY:Raw start
+DTSTART;TZID=Europe/Warsaw:2026-05-11T10:00:00
+DTEND;TZID=Europe/Warsaw:20260511T110000
+END:VEVENT
+END:VCALENDAR`;
+		const { result, serialized } = patchSerialized(ics, { end: '2026-05-11T12:00:00' });
+		expect(result.changed).toBe(true);
+		expect(serialized).toMatch(/^DTSTART;TZID=Europe\/Warsaw:20260511T100000\r?$/m);
+		expect(serialized).toMatch(/^DTEND;TZID=Europe\/Warsaw:20260511T120000\r?$/m);
+	});
+
+	it('projects start_tzid even when the DTSTART value does not parse', () => {
+		const ics = `BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+UID:raw-get@example.com
+DTSTAMP:20260101T100000Z
+SUMMARY:Raw get
+DTSTART;TZID=Europe/Warsaw:20260511T1000
+END:VEVENT
+END:VCALENDAR`;
+		const vevent = findFirstVEvent(parseIcs(ics));
+		expect(vevent).toBeDefined();
+		const projected = projectVEventVerbose(vevent!);
+		expect(projected.date_start).toBe('20260511T1000');
+		expect(projected.start_tzid).toBe('Europe/Warsaw');
+	});
+});
