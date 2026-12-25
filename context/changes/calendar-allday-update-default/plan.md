@@ -53,7 +53,7 @@ The parameter keeps `name: 'allDay'` and `displayName: 'All Day'`, so saved work
 
 ## Critical Implementation Details
 
-**Legacy boolean values.** A saved workflow can hold `updateFields.allDay = true | false`. The parser must accept both types; any other value (unknown string, number) is a clear `NodeOperationError` naming All Day and the allowed values. Check in the execute-level test that a boolean still reaches the patcher, so a later n8n option-value validation cannot silently turn it into `keep`.
+**Legacy boolean values.** A saved workflow can hold `updateFields.allDay = true | false`. The parser must accept both types; any other value (unknown string, number) is a clear `NodeOperationError` naming All Day and the allowed values. The execute-level test proves the parser maps a boolean to the old meaning, but its stubbed `getNodeParameter` bypasses n8n's own parameter handling; whether real n8n hands a stored boolean to an `options` parameter unchanged is checked only by manual step 1.7 (local n8n run).
 
 ## Phase 1: All Day as an explicit mode in Update Fields
 
@@ -117,7 +117,7 @@ Change the UI option, the parser and the docs; add the execute-level regression 
 
 #### Manual Verification:
 
-- In the n8n editor, Update → Add Field → All Day shows Keep Current / All Day / Timed with Keep Current selected; a workflow saved with the old boolean opens and runs without a parameter error (needs the n8n UI, no automated check covers the editor rendering)
+- In the n8n editor, Update → Add Field → All Day shows Keep Current / All Day / Timed with Keep Current selected; a workflow saved with the old boolean runs with its old meaning; the editor may mark the stored boolean as an invalid option until it is re-picked — acceptable, report what you saw in the PR (needs a real n8n, the unit test stubs `getNodeParameter`)
 
 **Implementation Note**: In `--auto` runs, try the manual check through the local n8n under `test/n8n-cli/calendar/` (import a workflow with `updateFields.allDay: false`, run, inspect); list it for Kacper only if that cannot run.
 
