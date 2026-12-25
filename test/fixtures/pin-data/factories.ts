@@ -240,6 +240,7 @@ function createNewsFeed(overrides: Partial<NewsFeed> = {}): NewsFeed {
 		unreadCount: faker.number.int({ min: 0, max: 50 }),
 		link: faker.internet.url(),
 		pinned: false,
+		nextUpdateTime: nextTimestamp(),
 	} satisfies Complete<NewsFeed>;
 
 	return { ...entity, ...overrides };
