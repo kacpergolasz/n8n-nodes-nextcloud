@@ -6,7 +6,6 @@ import {
 	getErrorMessage,
 	isPlainObject,
 	parseOptionalString,
-	parseRequiredBoolean,
 	parseRequiredString,
 	parseString,
 } from '../../../shared/parse';
@@ -17,6 +16,19 @@ import {
 } from '../../GenericFunctions';
 import { parseIcs, patchEventCalendar, serializeIcs } from '../../ics';
 import type { EventOperationContext } from './types';
+
+function parseAllDayOption(raw: unknown): boolean | undefined {
+	if (raw === 'keep') {
+		return undefined;
+	}
+	if (raw === 'allDay' || raw === true) {
+		return true;
+	}
+	if (raw === 'timed' || raw === false) {
+		return false;
+	}
+	throw new Error('All Day must be one of keep (Keep Current), allDay (All Day), or timed (Timed)');
+}
 
 function parseUpdateFields(raw: unknown): EventUpdatePatch {
 	if (!isPlainObject(raw) || Object.keys(raw).length === 0) {
@@ -43,7 +55,10 @@ function parseUpdateFields(raw: unknown): EventUpdatePatch {
 		patch.end = parseRequiredString(raw.end, 'End');
 	}
 	if ('allDay' in raw) {
-		patch.allDay = parseRequiredBoolean(raw.allDay, 'All Day');
+		const allDay = parseAllDayOption(raw.allDay);
+		if (allDay !== undefined) {
+			patch.allDay = allDay;
+		}
 	}
 	if ('timezone' in raw) {
 		const timezone = parseOptionalString(raw.timezone, 'Timezone');

@@ -3,7 +3,7 @@ project: "Nextcloud community node (complete integration)"
 version: 1
 status: draft
 created: 2026-07-18
-updated: 2026-08-22
+updated: 2026-12-25
 prd_version: 1
 main_goal: quality
 top_blocker: none
@@ -367,7 +367,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Issue:** Update Fields `allDay` defaults to `false`. Adding that option alone puts `allDay: false` in the patch. On an existing all-day event, `patchEventCalendar` treats it as all-day → timed without Start/End and throws (guard from Phase 1–4 F3 follow-up is intentional; the collection default that triggers it is not).
 - **Follow-up:** Match the Timezone omit pattern — do not treat collection-default `false` as an explicit toggle unless the user meant to change all-day mode (e.g. omit unless changed, or require Start/End only when flipping, with UI copy that adding All Day implies a mode change).
 - **Prerequisites:** S-09 Calendar Update path stable.
-- **Status:** proposed
+- **Status:** addressed by #61 (calendar-allday-update-default)
 
 ## Open Roadmap Questions
 

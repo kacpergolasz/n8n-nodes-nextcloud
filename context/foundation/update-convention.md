@@ -32,6 +32,7 @@ Required API scalars that the UI does not edit (e.g. card `owner`) come from GET
 2. Execute derives `fieldsToUpdate = Object.keys(updateFields)` and values from nested properties.
 3. A builder emits only selected keys (clear-by-empty / explicit `false` when the key is present).
 4. Reject an empty collection at execute/builder time.
+5. A collection option whose value switches a mode, and whose default would trigger a change or a guard, gets a **Keep current** default — never a bare boolean `false` (example: Calendar Update Fields **All Day** = Keep Current / All Day / Timed).
 
 Canonical example: Files share Update — `buildShareUpdateBody` in `nodes/NextcloudFiles/GenericFunctions.ts`, collection in `nodes/NextcloudFiles/shared/descriptions.ts`.
 
