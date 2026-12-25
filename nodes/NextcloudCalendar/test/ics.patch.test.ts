@@ -414,6 +414,46 @@ END:VCALENDAR`;
 		}
 	});
 
+	it('moves an all-day DURATION-only event and keeps DURATION', () => {
+		const durationOnly = `BEGIN:VCALENDAR
+BEGIN:VEVENT
+UID:duration-allday-move@example.com
+DTSTAMP:20260101T100000Z
+SUMMARY:Dur
+DTSTART;VALUE=DATE:20260511
+DURATION:P1D
+END:VEVENT
+END:VCALENDAR`;
+
+		const ast = parseIcs(durationOnly);
+		const result = patchEventCalendar(ast, { start: '2026-05-14' }, { now: FIXED_NOW });
+
+		expect(result.changed).toBe(true);
+		const serialized = serializeIcs(result.calendar);
+		expect(serialized).toMatch(/DTSTART;VALUE=DATE:20260514/);
+		expect(lastProp('DURATION', result.calendar)?.value).toBe('P1D');
+		expect(lastProp('DTEND', result.calendar)).toBeUndefined();
+	});
+
+	it('rejects a malformed DURATION without writing date changes', () => {
+		const durationOnly = `BEGIN:VCALENDAR
+BEGIN:VEVENT
+UID:duration-malformed@example.com
+DTSTAMP:20260101T100000Z
+SUMMARY:Dur
+DTSTART:20260511T100000Z
+DURATION:P1X
+END:VEVENT
+END:VCALENDAR`;
+
+		const ast = parseIcs(durationOnly);
+		expect(() =>
+			patchEventCalendar(ast, { timezone: 'Europe/Berlin' }, { now: FIXED_NOW }),
+		).toThrow(/Invalid DURATION value: P1X/);
+		expect(lastProp('DTSTART', ast)?.value).toBe('20260511T100000Z');
+		expect(lastProp('DURATION', ast)?.value).toBe('P1X');
+	});
+
 	it('writes DTEND and removes DURATION when End is provided on a DURATION-only event', () => {
 		const durationOnly = `BEGIN:VCALENDAR
 BEGIN:VEVENT
