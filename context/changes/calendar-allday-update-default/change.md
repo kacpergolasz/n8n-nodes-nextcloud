@@ -1,9 +1,9 @@
 ---
 change_id: calendar-allday-update-default
 title: "[Calendar] Update Fields All Day default footgun"
-status: planned
+status: plan_reviewed
 created: 2026-12-23
-updated: 2026-12-23
+updated: 2026-12-25
 ---
 
 ## Notes

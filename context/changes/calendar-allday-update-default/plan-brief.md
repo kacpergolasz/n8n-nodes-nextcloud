@@ -48,7 +48,7 @@ UI option (`keep` | `allDay` | `timed`, legacy `true` | `false`) → `parseUpdat
 
 ## Open Risks & Assumptions
 
-- The n8n editor may mark a saved boolean `allDay` as an invalid option until the user re-picks it; runtime still honours it (checked in tests; editor check is manual 1.7).
+- The n8n editor may mark a saved boolean `allDay` as an invalid option until the user re-picks it; the parser honours it (unit test), and that real n8n passes the stored boolean through unchanged is checked in manual step 1.7.
 
 ## Success Criteria (Summary)
 
