@@ -1,0 +1,44 @@
+name: Change checks
+
+# Secrets, vulnerable packages, code scan, and "would the tests notice?".
+# All the logic is in scripts/change_checks.py, so another git host only needs its own copy of this file.
+on: pull_request
+
+permissions:
+  contents: read
+
+concurrency:
+  group: change-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  change-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24' # same pin as ci.yml
+          cache: 'npm'
+
+      - run: npm ci
+
+      - name: Install scanners
+        run: |
+          pipx install semgrep==1.190.0
+          curl -sSLfo gitleaks.tgz https://github.com/gitleaks/gitleaks/releases/download/v8.30.0/gitleaks_8.30.0_linux_x64.tar.gz
+          echo "79a3ab579b53f71efd634f3aaf7e04a0fa0cf206b7ed434638d1547a2470a66e  gitleaks.tgz" | sha256sum -c
+          sudo tar -xzf gitleaks.tgz -C /usr/local/bin gitleaks
+
+      - name: Check the change
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -o pipefail
+          python3 scripts/change_checks.py --base "$BASE" | tee -a "$GITHUB_STEP_SUMMARY"
