@@ -28,10 +28,11 @@ export function foldIcsLine(line: string, maxOctets = FOLD_OCTETS): string {
 	return parts.join('\r\n ');
 }
 
+/** Control characters RFC 5545 forbids in a param value. A tab is allowed there. */
 function hasControlCharacter(value: string): boolean {
 	for (let i = 0; i < value.length; i++) {
 		const code = value.charCodeAt(i);
-		if (code < 0x20 || code === 0x7f) return true;
+		if ((code < 0x20 && code !== 0x09) || code === 0x7f) return true;
 	}
 	return false;
 }

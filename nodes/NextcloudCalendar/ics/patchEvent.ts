@@ -66,6 +66,12 @@ function isAllDayProp(prop: IcsProperty | undefined): boolean {
 	return IcsDateValue.fromProperty(prop)?.kind === 'date';
 }
 
+/** True when the stored property already says exactly what `next` would write. */
+function isSameDateProp(prop: IcsProperty | undefined, next: IcsDateValue): boolean {
+	if (!prop || isAllDayProp(prop) !== (next.kind === 'date')) return false;
+	return IcsDateValue.fromProperty(prop)?.equals(next) ?? false;
+}
+
 function normalizeText(prop: IcsProperty | undefined): string {
 	if (!prop) return '';
 	return unescapeIcsText(prop.value);
@@ -89,16 +95,6 @@ function existingValueInMode(prop: IcsProperty, mode: IcsDateMode): IcsDateValue
 		throw new Error(`Invalid floating datetime for ICS conversion: ${toDateIso(parsed.digits)}`);
 	}
 	return parsed.withMode(mode);
-}
-
-/** TZID is written as a bare ICS parameter: a line break or a delimiter would add content to the event. */
-function assertSafeTzid(tzid: string): string {
-	if (/[\p{Cc}":;,]/u.test(tzid)) {
-		throw new Error(
-			'Timezone must be a timezone name such as Europe/Warsaw, without line breaks, quotes, colons, semicolons or commas.',
-		);
-	}
-	return tzid;
 }
 
 function valueForMode(
@@ -181,7 +177,6 @@ export function patchEventCalendar(
 	if (touchesDates) {
 		const curStart = lastProp(vevent, 'DTSTART');
 		const curEnd = lastProp(vevent, 'DTEND');
-		const curStartValue = curStart ? IcsDateValue.fromProperty(curStart) : undefined;
 		const curStartTzid = curStart ? IcsDateValue.tzidFromParams(curStart.params) : undefined;
 		const currentAllDay = isAllDayProp(curStart);
 		const nextAllDay = patch.allDay !== undefined ? patch.allDay : currentAllDay;
@@ -192,7 +187,8 @@ export function patchEventCalendar(
 		} else if (patch.timezone !== undefined) {
 			const trimmed = patch.timezone.trim();
 			// Empty/whitespace = omit (keep current TZID), matching Update Fields UI copy.
-			nextTzid = trimmed.length > 0 ? assertSafeTzid(trimmed) : curStartTzid;
+			if (trimmed.length > 0) IcsDateValue.assertTimezoneInput(trimmed);
+			nextTzid = trimmed.length > 0 ? trimmed : curStartTzid;
 		} else {
 			nextTzid = curStartTzid;
 		}
@@ -232,13 +228,12 @@ export function patchEventCalendar(
 		const newEnd = valueForMode(patch.end, curEnd, 'DTEND', mode);
 
 		const range = resolveEventRange(newStart, newEnd);
-		const curEndValue = curEnd ? IcsDateValue.fromProperty(curEnd) : undefined;
 
-		if (!curStartValue || !curStartValue.equals(range.start)) {
+		if (!isSameDateProp(curStart, range.start)) {
 			setProp(vevent, range.start.toProperty('DTSTART'));
 			changed = true;
 		}
-		if (!curEndValue || !curEndValue.equals(range.end)) {
+		if (!isSameDateProp(curEnd, range.end)) {
 			setProp(vevent, range.end.toProperty('DTEND'));
 			changed = true;
 		}
