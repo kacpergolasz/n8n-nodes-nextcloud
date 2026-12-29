@@ -17,17 +17,28 @@ import {
 import { parseIcs, patchEventCalendar, serializeIcs } from '../../ics';
 import type { EventOperationContext } from './types';
 
+// All Day was a boolean before: saved values and expression results keep their old meaning.
+const ALL_DAY_VALUES = new Map<unknown, boolean | undefined>([
+	['keep', undefined],
+	['allDay', true],
+	[true, true],
+	['true', true],
+	['1', true],
+	[1, true],
+	['timed', false],
+	[false, false],
+	['false', false],
+	['0', false],
+	[0, false],
+]);
+
 function parseAllDayOption(raw: unknown): boolean | undefined {
-	if (raw === 'keep') {
-		return undefined;
+	if (!ALL_DAY_VALUES.has(raw)) {
+		throw new Error(
+			'All Day must be one of keep (Keep Current), allDay (All Day), or timed (Timed)',
+		);
 	}
-	if (raw === 'allDay' || raw === true) {
-		return true;
-	}
-	if (raw === 'timed' || raw === false) {
-		return false;
-	}
-	throw new Error('All Day must be one of keep (Keep Current), allDay (All Day), or timed (Timed)');
+	return ALL_DAY_VALUES.get(raw);
 }
 
 function parseUpdateFields(raw: unknown): EventUpdatePatch {

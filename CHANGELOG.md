@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Calendar Update Fields **All Day** is now a **Keep Current** (default) / **All Day** / **Timed** option; saved boolean values keep their old meaning.
+- Calendar Update Fields **All Day** is now a **Keep Current** (default) / **All Day** / **Timed** option; saved boolean values, and expressions that return a boolean, `"true"`/`"false"` or `1`/`0`, keep their old meaning.
 
 ### Fixed
 
