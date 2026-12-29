@@ -7,17 +7,20 @@ export const OWNER = { email: 'e2e@example.com', password: 'E2e-Password-1' };
  * Owner setup. While booting, n8n answers *every* route with 200 "n8n is starting up. Please
  * wait" (plain text), so a 200 proves nothing: only a JSON body counts. Setup is idempotent,
  * so repeat it until a cookieless login returns JSON.
+ *
+ * Returns that logged-in session. All suites share it: n8n allows 5 logins a minute per email,
+ * with no setting to change it, so a login per suite fails with 429 on a fast run.
  */
-export async function ensureOwner(origin: string): Promise<void> {
-	const post = async (path: string, body: unknown) => {
-		const res = await new Session(origin).request(path, {
+export async function ensureOwner(origin: string): Promise<Session> {
+	const post = async (path: string, body: unknown, session = new Session(origin)) => {
+		const res = await session.request(path, {
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },
 			body: JSON.stringify(body),
 		});
 		return { ok: res.ok, text: await res.text() };
 	};
-	await waitFor(
+	return waitFor(
 		'n8n to finish starting and accept the owner',
 		async () => {
 			const setup = await post('/rest/owner/setup', {
@@ -26,24 +29,17 @@ export async function ensureOwner(origin: string): Promise<void> {
 				lastName: 'Owner',
 			});
 			if (!setup.text.startsWith('{')) return false;
-			const session = await post('/rest/login', {
-				emailOrLdapLoginId: OWNER.email,
-				password: OWNER.password,
-			});
-			return session.ok && session.text.startsWith('{');
+			const session = new Session(origin);
+			const login = await post(
+				'/rest/login',
+				{ emailOrLdapLoginId: OWNER.email, password: OWNER.password },
+				session,
+			);
+			return login.ok && login.text.startsWith('{') && session;
 		},
 		120_000,
 		3_000,
 	);
-}
-
-export async function login(origin: string): Promise<Session> {
-	const session = new Session(origin);
-	await session.json('/rest/login', 'POST', {
-		emailOrLdapLoginId: OWNER.email,
-		password: OWNER.password,
-	});
-	return session;
 }
 
 interface Workflow {

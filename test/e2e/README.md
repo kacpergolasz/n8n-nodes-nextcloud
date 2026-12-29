@@ -14,7 +14,9 @@ both bound to `127.0.0.1` only. A cold run takes about a minute.
 Debugging: `E2E_KEEP=1 npm run test:e2e` leaves the stack up (n8n at <http://localhost:15678>,
 owner `e2e@example.com` / `E2e-Password-1`; Nextcloud at <http://localhost:18080>, `admin` /
 `e2e-admin-password`). Remove it with `docker compose -f test/e2e/compose.yml down -v`.
-n8n rate-limits logins (5/minute), so rapid re-runs against a kept stack can get a 429.
+n8n allows 5 logins a minute per email (hard-coded). The suites share the one session that
+`globalSetup.ts` logs in; do not log in per suite. Rapid re-runs against a kept stack can still
+get a 429.
 
 ## What is here
 

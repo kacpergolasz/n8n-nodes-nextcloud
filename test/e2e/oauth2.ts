@@ -1,5 +1,7 @@
 /* eslint-disable @n8n/community-nodes/no-hardcoded-secrets -- dev-only e2e harness, never published (package files: dist) */
-import type { Session } from './http';
+import { inject } from 'vitest';
+
+import { Session } from './http';
 import {
 	callWebhook,
 	createAndPublish,
@@ -8,7 +10,6 @@ import {
 	type Execution,
 	exportCredentialData,
 	latestExecution,
-	login,
 } from './n8n';
 import { addOAuthClient, grantConsent, type OAuthClient } from './nextcloud';
 
@@ -101,14 +102,14 @@ export interface OAuth2Suite {
 	refreshSecrets(): void;
 }
 
-/** Logs in to n8n, creates OAuth2 + Basic credentials and completes the OAuth2 consent flow. */
+/** Uses the shared n8n owner session, creates OAuth2 + Basic credentials and completes the OAuth2 consent flow. */
 export async function setupOAuth2Suite(
 	n8nUrl: string,
 	nextcloudUrl: string,
 	label: string,
 	runId: string,
 ): Promise<OAuth2Suite> {
-	const n8n = await login(n8nUrl);
+	const n8n = new Session(n8nUrl, inject('e2e').n8nCookies);
 	const apiKey = await createApiKey(n8n);
 	const clientName = `e2e-${label}-${runId}`;
 	const client = addOAuthClient(clientName, `${n8nUrl}/rest/oauth2-credential/callback`);
