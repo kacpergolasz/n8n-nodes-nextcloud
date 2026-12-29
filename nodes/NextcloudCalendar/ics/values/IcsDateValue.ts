@@ -188,14 +188,15 @@ export class IcsDateValue {
 		if (this.kind === 'date') {
 			throw new Error('Cannot convert an all-day DATE value to a timed DATE-TIME');
 		}
+		if (this.kind === 'utc') {
+			// Through the input rules, so an impossible stored instant (month 13, second 60) is
+			// rejected instead of being rolled over to another date.
+			return IcsDateValue.fromInput(this.toGetOutput(), mode);
+		}
 		const tzid = normalizeTzid(mode.tzid);
 		if (!tzid) {
-			// No TZID target: utc and floating values (including a stored TZID) stay as they are.
+			// No TZID target: floating values (including a stored TZID) stay as they are.
 			return this;
-		}
-		if (this.kind === 'utc') {
-			const instant = new Date(this.wallClockAsUtcMs());
-			return new IcsDateValue('floating', formatInstantAsFloatingInTzid(instant, tzid), tzid);
 		}
 		// Floating wall-clock digits are rebound to the target TZID unchanged.
 		return new IcsDateValue('floating', this.digits, tzid);

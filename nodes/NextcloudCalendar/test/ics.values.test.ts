@@ -67,6 +67,21 @@ describe('IcsDateValue.fromProperty', () => {
 		expect(value.toGetOutput()).toBe('2026-05-10T09:00:00');
 	});
 
+	it('keeps non-zero seconds in every representation', () => {
+		const value = valueFromProperty('20260510T090745Z');
+		expect(value.toIcsValue()).toBe('20260510T090745Z');
+		expect(value.toGetOutput()).toBe('2026-05-10T09:07:45Z');
+		expect(value.wallClockAsUtcMs()).toBe(Date.UTC(2026, 4, 10, 9, 7, 45, 0));
+	});
+
+	it('trims the value and TZID, and reads the TZID param name in any case', () => {
+		const value = valueFromProperty(' 20260510T090000 ', [
+			{ name: 'Tzid', value: ' Europe/Warsaw ' },
+		]);
+		expect(value.toIcsValue()).toBe('20260510T090000');
+		expect(value.tzid).toBe('Europe/Warsaw');
+	});
+
 	it('returns undefined for unparseable values', () => {
 		expect(IcsDateValue.fromProperty(prop('2026-05-10T09:00:00Z'))).toBeUndefined();
 		expect(IcsDateValue.fromProperty(prop('not-a-date'))).toBeUndefined();
@@ -101,6 +116,15 @@ describe('IcsDateValue.fromInput', () => {
 		expect(value.kind).toBe('floating');
 		expect(value.toIcsValue()).toBe('20260510T090000');
 		expect(value.tzid).toBeUndefined();
+	});
+
+	it.each([
+		['padded', ' 2026-05-10T09:00:00 ', false, '20260510T090000'],
+		['fractional floating', '2026-05-10T09:00:00.123', false, '20260510T090000'],
+		['offset without a colon', '2026-05-10T09:00:00+0200', false, '20260510T070000Z'],
+		['compact, all-day', '20260510T090000', true, '20260510'],
+	])('accepts %s input', (_name, iso, allDay, expected) => {
+		expect(IcsDateValue.fromInput(iso, { allDay }).toIcsValue()).toBe(expected);
 	});
 
 	it('rejects invalid datetime input with the existing messages', () => {
@@ -188,6 +212,17 @@ describe('IcsDateValue.withMode', () => {
 		// 23:30 UTC on 2026-05-10 → 01:30 CEST on 2026-05-11.
 		expect(result.toIcsValue()).toBe('20260511T013000');
 	});
+
+	it.each(['20261301T100000Z', '20261231T235960Z', '20260511T250000Z'])(
+		'rejects the impossible utc value %s instead of rolling it over',
+		(stored) => {
+			const utc = valueFromProperty(stored);
+			expect(() => utc.withMode({ allDay: false, tzid: 'Europe/Warsaw' })).toThrow(
+				/Invalid datetime for timezone conversion/,
+			);
+			expect(() => utc.withMode({ allDay: false })).toThrow(/Invalid datetime for ICS conversion/);
+		},
+	);
 
 	it('floating without TZID → all-day uses its date digits', () => {
 		const floating = valueFromProperty('20260510T233000');
@@ -279,6 +314,11 @@ describe('IcsDateValue.equals', () => {
 			{ name: 'TZID', value: 'Europe/Berlin' },
 		]);
 		expect(a.equals(otherTzid)).toBe(false);
+
+		const laterDigits = valueFromProperty('20260510T093000', [
+			{ name: 'TZID', value: 'Europe/Warsaw' },
+		]);
+		expect(a.equals(laterDigits)).toBe(false);
 
 		const noTzid = valueFromProperty('20260510T090000');
 		expect(a.equals(noTzid)).toBe(false);
