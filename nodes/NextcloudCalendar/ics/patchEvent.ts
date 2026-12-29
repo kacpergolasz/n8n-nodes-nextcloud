@@ -93,6 +93,16 @@ function existingValueAsIsoish(prop: IcsProperty): string {
 	return v;
 }
 
+/** TZID is written as a bare ICS parameter: a line break or a delimiter would add content to the event. */
+function assertSafeTzid(tzid: string): string {
+	if (/[\p{Cc}":;,]/u.test(tzid)) {
+		throw new Error(
+			'Timezone must be a timezone name such as Europe/Warsaw, without line breaks, quotes, colons, semicolons or commas.',
+		);
+	}
+	return tzid;
+}
+
 function buildDtProp(
 	name: 'DTSTART' | 'DTEND',
 	iso: string,
@@ -208,7 +218,7 @@ export function patchEventCalendar(
 			// Empty/whitespace = omit (keep current TZID), matching Update Fields UI copy.
 			nextTzid =
 				trimmed.length > 0
-					? trimmed
+					? assertSafeTzid(trimmed)
 					: curStart
 						? tzidFromParams(curStart.params)
 						: undefined;

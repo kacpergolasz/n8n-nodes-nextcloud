@@ -15,6 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Calendar Update Fields **All Day** is now a **Keep Current** (default) / **All Day** / **Timed** option; saved boolean values, and expressions that return a boolean, `"true"`/`"false"` or `1`/`0`, keep their old meaning.
+- Calendar: a full URL in **Calendar** must be on the same server (protocol, host and port) as the credential's Base URL.
+
+### Security
+
+- Calendar: requests, and the credentials they carry, no longer go to another server when **Calendar** holds a full URL of that server.
+- Calendar Update: a **Timezone** with line breaks or ICS delimiters is rejected instead of being written into the event.
 
 ### Fixed
 

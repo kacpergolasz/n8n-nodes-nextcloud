@@ -267,3 +267,39 @@ describe('eventUpdate Update Fields allDay', () => {
 		},
 	);
 });
+
+describe('eventUpdate Update Fields timezone', () => {
+	const FLOATING = { start: '2026-05-11T10:00:00', end: '2026-05-11T11:00:00' };
+
+	it.each([
+		['line break', 'Europe/Warsaw:20260511T100000\r\nATTENDEE:mailto:x@evil.example\r\nX-A'],
+		['bare LF', 'Europe/Warsaw\nURL:https://evil.example'],
+		['bare CR', 'Europe/Warsaw\rURL'],
+		['extra parameter', 'Europe/Warsaw;X-A=1'],
+		['value delimiter', 'Europe/Warsaw:20300101T000000'],
+		['quote', '"Europe/Warsaw'],
+	])('rejects a timezone that would add ICS content (%s) and does not PUT', async (_, timezone) => {
+		const { context, putBodies } = createMockContext({
+			ics: TIMED_ICS,
+			updateFields: { ...FLOATING, timezone },
+		});
+
+		await expect(eventUpdate(context, OP_CONTEXT)).rejects.toThrow(/Timezone must be/);
+		expect(putBodies).toHaveLength(0);
+	});
+
+	it.each(['Europe/Warsaw', 'Etc/GMT+5', 'W. Europe Standard Time'])(
+		'still writes the timezone %s',
+		async (timezone) => {
+			const { context, putBodies } = createMockContext({
+				ics: TIMED_ICS,
+				updateFields: { ...FLOATING, timezone },
+			});
+
+			await eventUpdate(context, OP_CONTEXT);
+
+			expect(putBodies).toHaveLength(1);
+			expect(putBodies[0]).toContain(`DTSTART;TZID=${timezone}:20260511T100000`);
+		},
+	);
+});
