@@ -223,9 +223,8 @@ export function patchEventCalendar(
 
 			const newStart = valueForMode(patch.start, curStart, 'DTSTART', mode);
 			if (nextAllDay && !duration.isWholeDays()) {
-				// Wall-clock arithmetic: time-of-day parts of DURATION are added to DTSTART digits.
-				// For a TZID event across a DST change this is off by the shift; #60/#121's
-				// toInstant() is the trigger to fix it (accepted limit S5).
+				// newStart is a DATE here: DURATION is rounded up to whole days, and the stored
+				// time of day is not used.
 				const range = resolveEventRange(newStart, duration.addTo(newStart));
 				if (!isSameDateProp(curStart, range.start)) {
 					setProp(vevent, range.start.toProperty('DTSTART'));
@@ -238,10 +237,17 @@ export function patchEventCalendar(
 				// RFC 5545 forbids DTEND and DURATION on the same VEVENT.
 				removeProp(vevent, 'DURATION');
 				changed = true;
-			} else if (!isSameDateProp(curStart, newStart)) {
+			} else {
 				// Timed → timed, or → all-day with a whole-day DURATION: keep DURATION.
-				setProp(vevent, newStart.toProperty('DTSTART'));
-				changed = true;
+				if (!isSameDateProp(curStart, newStart)) {
+					setProp(vevent, newStart.toProperty('DTSTART'));
+					changed = true;
+				}
+				// A blank stored DTEND must not stay next to the kept DURATION.
+				if (curEnd) {
+					removeProp(vevent, 'DTEND');
+					changed = true;
+				}
 			}
 		} else {
 			if (!hasStart || !hasEnd) {

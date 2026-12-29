@@ -97,7 +97,9 @@ export class IcsDuration {
 	/**
 	 * Add this duration to an ICS date value.
 	 * Days and weeks are nominal; hours, minutes and seconds are added to wall-clock digits
-	 * (no timezone-aware arithmetic). A DATE rounded up when time-of-day parts do not fit.
+	 * (no timezone-aware arithmetic), so a TZID value across a DST change is off by the shift;
+	 * #60/#121's toInstant() is the trigger to fix it (accepted limit S5).
+	 * On a DATE, time-of-day parts are rounded up to whole days.
 	 */
 	addTo(value: IcsDateValue): IcsDateValue {
 		const sign = this.negative ? -1 : 1;

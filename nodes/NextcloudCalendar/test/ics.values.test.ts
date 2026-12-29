@@ -452,6 +452,35 @@ describe('IcsDuration', () => {
 		expect(IcsDuration.parse('P1DT2H').addTo(date).toIcsValue()).toBe('20260513');
 	});
 
+	it('rounds time-of-day parts of 24 hours and more by whole days', () => {
+		const date = valueFromProperty('20260511', [{ name: 'VALUE', value: 'DATE' }]);
+		expect(IcsDuration.parse('PT24H').addTo(date).toIcsValue()).toBe('20260512');
+		expect(IcsDuration.parse('PT24H1S').addTo(date).toIcsValue()).toBe('20260513');
+		expect(IcsDuration.parse('PT25H').addTo(date).toIcsValue()).toBe('20260513');
+	});
+
+	it('counts minutes and seconds as a positive time-of-day duration', () => {
+		for (const value of ['PT30M', 'PT30S']) {
+			expect(IcsDuration.parse(value).isPositive()).toBe(true);
+			expect(IcsDuration.parse(value).isWholeDays()).toBe(false);
+		}
+		expect(IcsDuration.parse('P1DT2H').isWholeDays()).toBe(false);
+	});
+
+	it('reads multi-digit counts and rejects text around the duration', () => {
+		expect(IcsDuration.parse('P10D').days).toBe(10);
+		for (const value of ['XPT1H', 'PT1HX', 'P1W2D', '']) {
+			expect(() => IcsDuration.parse(value)).toThrow(/Invalid DURATION/);
+		}
+	});
+
+	it('rejects a DATE result outside four-digit years', () => {
+		const date = valueFromProperty('20260511', [{ name: 'VALUE', value: 'DATE' }]);
+		for (const value of ['P3000000D', 'PT160000000H', `PT${'9'.repeat(20)}H`, '-P800000D']) {
+			expect(() => IcsDuration.parse(value).addTo(date)).toThrow(/out of range/);
+		}
+	});
+
 	it('adds days and time parts to floating/TZID wall-clock digits', () => {
 		const floating = valueFromProperty('20260511T100000');
 		expect(IcsDuration.parse('PT1H30M').addTo(floating).toIcsValue()).toBe('20260511T113000');
