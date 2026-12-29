@@ -454,6 +454,98 @@ END:VCALENDAR`;
 		expect(lastProp('DURATION', ast)?.value).toBe('P1X');
 	});
 
+	describe('DURATION rules by stored value and patch', () => {
+		const UTC_START = 'DTSTART:20260511T100000Z';
+		const storedEvent = (...lines: string[]) =>
+			parseIcs(
+				[
+					'BEGIN:VCALENDAR',
+					'BEGIN:VEVENT',
+					'UID:duration-rules@example.com',
+					'DTSTAMP:20260101T100000Z',
+					...lines,
+					'END:VEVENT',
+					'END:VCALENDAR',
+				].join('\r\n'),
+			);
+		const dateLines = (calendar: ReturnType<typeof parseIcs>) =>
+			serializeIcs(calendar)
+				.split('\r\n')
+				.filter((line) => /^(DTSTART|DTEND|DURATION)/.test(line))
+				.sort();
+
+		it.each([
+			{
+				name: 'keeps a minutes-only DURATION when Start moves',
+				stored: [UTC_START, 'DURATION:PT30M'],
+				patch: { start: '2026-05-11T14:00:00Z' },
+				expected: ['DTSTART:20260511T140000Z', 'DURATION:PT30M'],
+			},
+			{
+				name: 'converts a minutes-only DURATION to one all-day date',
+				stored: [UTC_START, 'DURATION:PT30M'],
+				patch: { allDay: true },
+				expected: ['DTEND;VALUE=DATE:20260512', 'DTSTART;VALUE=DATE:20260511'],
+			},
+			{
+				name: 'rounds a DURATION of days and hours up for all-day',
+				stored: [UTC_START, 'DURATION:P1DT2H'],
+				patch: { allDay: true },
+				expected: ['DTEND;VALUE=DATE:20260513', 'DTSTART;VALUE=DATE:20260511'],
+			},
+			{
+				name: 'computes DTEND from the new Start when Start and All Day change together',
+				stored: [UTC_START, 'DURATION:PT1H'],
+				patch: { start: '2026-05-20', allDay: true },
+				expected: ['DTEND;VALUE=DATE:20260521', 'DTSTART;VALUE=DATE:20260520'],
+			},
+			{
+				name: 'writes DTEND for a stored all-day event with a time-of-day DURATION',
+				stored: ['DTSTART;VALUE=DATE:20260511', 'DURATION:PT24H'],
+				patch: { start: '2026-05-14' },
+				expected: ['DTEND;VALUE=DATE:20260515', 'DTSTART;VALUE=DATE:20260514'],
+			},
+			{
+				name: 'keeps the stored TZID when Start moves',
+				stored: ['DTSTART;TZID=Europe/Warsaw:20260511T100000', 'DURATION:PT1H'],
+				patch: { start: '2026-05-12T10:00:00Z' },
+				expected: ['DTSTART;TZID=Europe/Warsaw:20260512T120000', 'DURATION:PT1H'],
+			},
+			{
+				name: 'uses a stored DTEND before DURATION',
+				stored: [UTC_START, 'DTEND:20260513T110000Z', 'DURATION:PT1H'],
+				patch: { allDay: true },
+				expected: ['DTEND;VALUE=DATE:20260513', 'DTSTART;VALUE=DATE:20260511'],
+			},
+			{
+				name: 'removes a blank DTEND next to a kept DURATION',
+				stored: [UTC_START, 'DTEND:', 'DURATION:PT1H'],
+				patch: { start: '2026-05-11T14:00:00Z' },
+				expected: ['DTSTART:20260511T140000Z', 'DURATION:PT1H'],
+			},
+		])('$name', ({ stored, patch, expected }) => {
+			const ast = storedEvent(...stored);
+			expect(patchEventCalendar(ast, patch, { now: FIXED_NOW }).changed).toBe(true);
+			expect(dateLines(ast)).toEqual(expected);
+			// The same patch again changes nothing.
+			expect(patchEventCalendar(ast, patch, { now: FIXED_NOW }).changed).toBe(false);
+			expect(dateLines(ast)).toEqual(expected);
+		});
+
+		it.each([
+			{ stored: [UTC_START, 'DURATION:PT0S'], error: /must be positive/ },
+			{ stored: [UTC_START, 'DURATION:-P1D'], error: /must be positive/ },
+			{ stored: [UTC_START, 'DURATION:PT160000000H'], error: /out of range/ },
+			{ stored: [UTC_START, `DURATION:PT${'9'.repeat(20)}H`], error: /out of range/ },
+			{ stored: ['DURATION:PT1H'], error: /missing DTSTART/ },
+		])('rejects All Day on $stored and leaves the dates alone', ({ stored, error }) => {
+			const ast = storedEvent(...stored);
+			const before = dateLines(ast);
+			expect(() => patchEventCalendar(ast, { allDay: true }, { now: FIXED_NOW })).toThrow(error);
+			expect(dateLines(ast)).toEqual(before);
+		});
+	});
+
 	it('writes DTEND and removes DURATION when End is provided on a DURATION-only event', () => {
 		const durationOnly = `BEGIN:VCALENDAR
 BEGIN:VEVENT

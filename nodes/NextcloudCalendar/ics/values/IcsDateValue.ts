@@ -245,7 +245,12 @@ export class IcsDateValue {
 		const m = Number(this.digits.slice(4, 6));
 		const d = Number(this.digits.slice(6, 8));
 		const next = new Date(Date.UTC(y, m - 1, d + days));
-		const yy = String(next.getUTCFullYear()).padStart(4, '0');
+		// A huge stored DURATION can leave the four-digit years ICS can hold (or give NaN).
+		const nextYear = next.getUTCFullYear();
+		if (!(nextYear >= 0 && nextYear <= 9999)) {
+			throw new Error('Date is out of range: the year must be between 0000 and 9999.');
+		}
+		const yy = String(nextYear).padStart(4, '0');
 		const mm = String(next.getUTCMonth() + 1).padStart(2, '0');
 		const dd = String(next.getUTCDate()).padStart(2, '0');
 		return new IcsDateValue('date', `${yy}${mm}${dd}`, undefined);
