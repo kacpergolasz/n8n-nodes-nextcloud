@@ -228,11 +228,31 @@ export async function loadCalendars(
 	return parseCalendarsFromXml(xml);
 }
 
+function parseUrl(value: string): URL | undefined {
+	try {
+		return new URL(value);
+	} catch {
+		return undefined;
+	}
+}
+
+/** Requests to this URL carry the credential, so it must stay on the credential's own server. */
+function assertSameOrigin(baseUrl: string, calendarUrl: string): string {
+	const expected = parseUrl(baseUrl)?.origin;
+	const actual = parseUrl(calendarUrl);
+	if (expected === undefined || actual?.origin !== expected) {
+		throw new Error(
+			'Calendar URL must be on the same server as the Base URL of the credential (same protocol, host and port).',
+		);
+	}
+	return actual.href;
+}
+
 export function resolveCalendarPath(baseUrl: string, calendarInput: string): string {
 	const trimmed = calendarInput.trim();
 
 	if (/^https?:\/\//i.test(trimmed)) {
-		return trimmed;
+		return assertSameOrigin(baseUrl, trimmed);
 	}
 
 	const prefix = trimmed.startsWith('/') ? '' : '/';
@@ -248,7 +268,7 @@ export function resolveCalendarUrl(
 	calendarInput: string,
 ): string {
 	const trimmed = calendarInput.trim();
-	if (/^https?:\/\//i.test(trimmed)) return trimmed;
+	if (/^https?:\/\//i.test(trimmed)) return resolveCalendarPath(baseUrl, trimmed);
 
 	if (/remote\.php\/dav\/calendars\//i.test(trimmed) || trimmed.startsWith('/remote.php/')) {
 		return resolveCalendarPath(baseUrl, trimmed);
