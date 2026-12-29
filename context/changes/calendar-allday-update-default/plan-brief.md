@@ -29,9 +29,9 @@ All Day offers **Keep Current** (default) / **All Day** / **Timed**. Keep Curren
 
 ## Scope
 
-**In scope:** All Day option shape, parser with legacy booleans, execute-level tests, CHANGELOG, update-convention rule, roadmap status.
+**In scope:** All Day option shape, parser with legacy booleans, execute-level tests, CHANGELOG, update-convention rule, roadmap status. Added during the phase reviews (see the plan's Addendum): old string and number forms of All Day, a Calendar URL origin check, and Timezone validation.
 
-**Out of scope:** patcher guard, All Day on Create, live e2e for all-day, other boolean Update Fields in the suite, timezone/VTIMEZONE work.
+**Out of scope:** patcher guard (Timezone validation was added later, see Addendum), All Day on Create, live e2e for all-day, other boolean Update Fields in the suite, timezone/VTIMEZONE work.
 
 ## Architecture / Approach
 
