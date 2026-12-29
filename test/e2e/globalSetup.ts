@@ -9,7 +9,7 @@ export const NEXTCLOUD_URL = 'http://localhost:18080';
 
 declare module 'vitest' {
 	export interface ProvidedContext {
-		e2e: { n8nUrl: string; nextcloudUrl: string };
+		e2e: { n8nUrl: string; nextcloudUrl: string; n8nCookies: Record<string, string> };
 	}
 }
 
@@ -17,8 +17,12 @@ export default async function setup(project: TestProject) {
 	compose('up', '-d', '--wait');
 	ensureApp('deck');
 	ensureApp('news');
-	await ensureOwner(N8N_URL);
-	project.provide('e2e', { n8nUrl: N8N_URL, nextcloudUrl: NEXTCLOUD_URL });
+	const owner = await ensureOwner(N8N_URL);
+	project.provide('e2e', {
+		n8nUrl: N8N_URL,
+		nextcloudUrl: NEXTCLOUD_URL,
+		n8nCookies: owner.exportCookies(),
+	});
 
 	return () => {
 		// E2E_KEEP=1 leaves the stack running for debugging.

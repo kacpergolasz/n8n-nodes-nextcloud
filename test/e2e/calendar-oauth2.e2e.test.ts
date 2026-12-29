@@ -1,7 +1,7 @@
 /* eslint-disable @n8n/community-nodes/no-hardcoded-secrets -- dev-only e2e harness, never published (package files: dist) */
 import { inject } from 'vitest';
 
-import { type Session, waitFor } from './http';
+import { Session, waitFor } from './http';
 import {
 	callWebhook,
 	createAndPublish,
@@ -11,7 +11,6 @@ import {
 	type Execution,
 	exportCredentialData,
 	latestExecution,
-	login,
 } from './n8n';
 import {
 	addOAuthClient,
@@ -27,7 +26,7 @@ import {
  * which globalSetup starts. Row 2.6 (picker per auth mode) is a unit test:
  * nodes/NextcloudCalendar/test/authWiring.test.ts.
  */
-const { n8nUrl, nextcloudUrl } = inject('e2e');
+const { n8nUrl, nextcloudUrl, n8nCookies } = inject('e2e');
 
 // What n8n (inside the compose network) calls Nextcloud, vs. what this runner can reach.
 const NC_INTERNAL = 'http://nextcloud';
@@ -189,7 +188,7 @@ describe('Nextcloud Calendar with the OAuth2 credential (live n8n + Nextcloud)',
 	}
 
 	beforeAll(async () => {
-		n8n = await login(n8nUrl);
+		n8n = new Session(n8nUrl, n8nCookies);
 		apiKey = await createApiKey(n8n);
 
 		client = addOAuthClient(`e2e-${runId}`, REDIRECT_URI);

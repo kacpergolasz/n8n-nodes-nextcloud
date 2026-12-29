@@ -1,9 +1,19 @@
 /* eslint-disable @n8n/community-nodes/require-node-api-error, @n8n/community-nodes/no-restricted-globals -- dev-only e2e harness, never published (package files: dist) */
 /** Minimal fetch wrapper with a cookie jar and manual redirect handling. */
 export class Session {
-	private readonly cookies = new Map<string, string>();
+	private readonly cookies: Map<string, string>;
 
-	constructor(private readonly origin: string) {}
+	/** `cookies` continues a session that is already logged in (see `exportCookies`). */
+	constructor(
+		private readonly origin: string,
+		cookies: Record<string, string> = {},
+	) {
+		this.cookies = new Map(Object.entries(cookies));
+	}
+
+	exportCookies(): Record<string, string> {
+		return Object.fromEntries(this.cookies);
+	}
 
 	private storeCookies(res: Response): void {
 		for (const line of res.headers.getSetCookie()) {
