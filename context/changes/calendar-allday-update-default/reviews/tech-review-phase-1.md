@@ -86,7 +86,7 @@ The stack was rebased onto `main` (0c534e1) first, because the `change-checks` j
 - **Location**: nodes/NextcloudCalendar/test/eventUpdate.test.ts
 - **Detail**: No case for a refused GET or PUT, or for a reply that is not ICS. This change does not touch those paths.
 - **Fix**: None here.
-- **Decision**: SKIPPED. Already the subject of #120 (test every operation through execute).
+- **Decision**: SKIPPED. An observation about paths this change does not touch. #120 adds execute-level tests, but for successful runs only.
 
 ## Not verified
 
