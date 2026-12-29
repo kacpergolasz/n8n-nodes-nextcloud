@@ -7,13 +7,13 @@
 - **Verdict**: NEEDS ATTENTION
 - **Findings**: 0 critical, 4 warnings, 2 observations
 
-F1 and F2 come from this change and are fixed. F3 and F4 were there before it.
+F1 and F2 come from this change. F3 and F4 were there before it. F1, F2 and F3 are fixed, F4 is deferred; nothing is pending. The verdicts describe the code as the review found it.
 
 ## Verdicts
 
 | Dimension | Verdict |
 |-----------|---------|
-| Security | WARNING (F3, older than this change; nothing new introduced) |
+| Security | WARNING (F3, older than this change, fixed) |
 | Tests | WARNING (F2, fixed) |
 | Correctness | WARNING (F1, fixed; F4, deferred) |
 | Conventions | PASS |
@@ -51,10 +51,12 @@ The stack was rebased onto `main` (0c534e1) first, because the `change-checks` j
 - **Severity**: ⚠️ WARNING
 - **Impact**: 🔎 MEDIUM — real tradeoff; pause to reason through it
 - **Dimension**: Security
-- **Location**: withheld (public repository)
-- **Detail**: Found while following the Update input. Neither is added or made worse by this change, and both need an outsider to control a node parameter, for example through an expression. Read from the code, not exploited. Details are left out here because the repository is public and the code is not fixed.
-- **Fix**: A separate change, with a test that tries each attack.
-- **Decision**: PENDING. Rules X4 (fix now) and S2 (out of scope goes to a follow-up) point different ways, and a normal follow-up issue would be public. Open thread on PR #153.
+- **Location**: nodes/NextcloudCalendar/GenericFunctions.ts (`resolveCalendarUrl`, `resolveCalendarPath`); nodes/NextcloudCalendar/ics/patchEvent.ts (`buildDtProp`)
+- **Detail**: Both are older than this change and need an outsider to control a node parameter, for example through an expression.
+  - **Calendar**: a full URL was used as it is, without comparing its host with the credential's, so the request and its credentials went to that host. All five operations were affected.
+  - **Timezone** (Update): the value was written into the event as a bare parameter. With floating Start and End it was not validated, so a line break could add lines to the event.
+- **Fix**: Require the origin of the credential's Base URL. Reject control characters, quotes, colons, semicolons and commas in Timezone. Other names, such as `W. Europe Standard Time`, still work.
+- **Decision**: FIXED (43ec6bc), at Kacper's choice (option 3 in the PR thread), although it goes beyond the plan. The attack tests fail on the previous code. A full URL that differs from the Base URL in protocol, host or port is now an error; this is in the CHANGELOG.
 
 ### F4 — Switching a multi-day timed event to All Day drops its last day
 
