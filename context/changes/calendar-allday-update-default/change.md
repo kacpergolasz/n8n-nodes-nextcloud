@@ -3,7 +3,7 @@ change_id: calendar-allday-update-default
 title: "[Calendar] Update Fields All Day default footgun"
 status: impl_reviewed
 created: 2026-12-23
-updated: 2026-12-25
+updated: 2026-12-29
 ---
 
 ## Notes

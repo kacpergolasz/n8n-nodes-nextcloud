@@ -148,6 +148,16 @@ None.
 
 Saved workflows with `updateFields.allDay` as a boolean keep working with the old meaning. Pre-1.0 param-shape change is called out in CHANGELOG (update-convention "Pre-1.0 param-shape note").
 
+## Addendum: scope added during Phase 1 reviews
+
+Recorded by the feature review so the plan matches the code (P2). Each item was decided in a phase review and is listed in the CHANGELOG.
+
+- **Old string and number forms of All Day** (`"true"`/`"false"`, `"1"`/`"0"`, `1`/`0`) keep their old meaning, as `parseRequiredBoolean` accepted them (technical review F1, A8; 57166e2). This goes beyond the parser contract above, which lists only `true`/`false`.
+- **Tests read the UI default** from `eventDescription` and run it through `eventUpdate` (technical review F2; 57166e2). There is also a positive Timed case with Start and End (plan review of the phase, F1; 51d092b).
+- **Calendar URL origin check** in `GenericFunctions.ts` (`resolveCalendarPath`, `resolveCalendarUrl`): a full URL in **Calendar** must have the same protocol, host and port as the credential's Base URL. Test: `test/calendarOrigin.test.ts` (technical review F3, Kacper's choice in the PR thread; 9583464). This is outside the All Day slice and affects all five Calendar operations.
+- **Timezone validation** in `ics/patchEvent.ts` (`assertSafeTzid`): Timezone values with control characters, quotes, colons, semicolons or commas are rejected (technical review F3; 9583464). This overrides two lines of What We're NOT Doing: the patcher changed, though the guard and `EventUpdatePatch` did not, and there is one timezone change.
+- **Deferred:** a multi-day timed event switched to All Day loses its last day (technical review F4) → #158.
+
 ## References
 
 - Issue: #61; roadmap entry "Calendar Update Fields `allDay` boolean default footgun"
@@ -163,12 +173,12 @@ Saved workflows with `updateFields.allDay` as a boolean keep working with the ol
 
 #### Automated
 
-- [x] 1.1 New eventUpdate.test.ts regression case fails on main and passes after the change — b936ac7
-- [x] 1.2 Unit tests pass: npm test — b936ac7
-- [x] 1.3 Lint passes: npm run lint — b936ac7
-- [x] 1.4 Safety lint passes: npm run lint:safety — b936ac7
-- [x] 1.5 Build passes: npm run build — b936ac7
-- [x] 1.6 CI green on the phase PR — b936ac7
+- [x] 1.1 New eventUpdate.test.ts regression case fails on main and passes after the change — 0a17153
+- [x] 1.2 Unit tests pass: npm test — 0a17153
+- [x] 1.3 Lint passes: npm run lint — 0a17153
+- [x] 1.4 Safety lint passes: npm run lint:safety — 0a17153
+- [x] 1.5 Build passes: npm run build — 0a17153
+- [x] 1.6 CI green on the phase PR — 0a17153
 
 #### Manual
 
