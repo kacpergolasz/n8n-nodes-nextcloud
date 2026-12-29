@@ -364,9 +364,12 @@ No stored data changes. Phase 3 changes ICS only for DURATION-only events that t
 The phase technical reviews fixed security and robustness findings (profile X4). These changes go
 beyond the "byte-identical" promise above on purpose, and only for input that was wrong before:
 
-- **Timezone check.** A timezone that is not a valid IANA name (`+02:00`, `Europe/Berlin;X=1`,
-  unknown names) fails with `Invalid timezone for ICS conversion: <tz>`. On `main` it wrote a corrupt
-  or unknown `TZID=`, or for `Z` input surfaced Intl's `Invalid time zone specified`.
+- **Timezone check.** A Timezone typed in Update Fields that is a UTC offset (`+02:00`, `-05`) is
+  rejected, next to the line breaks and delimiters `main` rejects since #153, with the same message.
+  Other names are accepted, as on `main`: `W. Europe Standard Time`, but also a typo. An unknown name
+  fails with `Invalid timezone for ICS conversion: <tz>` only when an instant (`Z` or an offset) has to
+  be converted; before, Intl's `Invalid time zone specified` surfaced. The stricter IANA-only rule of
+  technical review p2 was dropped in the 2026-12-29 rebase, because it contradicted #153.
   (`ics/values/IcsDateValue.ts`, `ics/patchEvent.ts`; technical review p2 F3)
 - **Control characters in parameters.** Serializing a parameter value with a C0 control character
   other than tab, or DEL, throws `Invalid control character in ICS parameter <NAME>`, so a value can no longer inject
@@ -396,20 +399,20 @@ All of these have tests (`test/ics.parameterSafety.test.ts`, `test/ics.values.te
 
 #### Automated
 
-- [x] 1.1 Unit tests pass: `npm run test` — a940d97
-- [x] 1.2 Lint passes: `npm run lint` and `npm run lint:safety` — a940d97
-- [x] 1.3 Build passes: `npm run build` — a940d97
-- [x] 1.4 Characterization snapshots are written against the unchanged callers — a940d97
+- [x] 1.1 Unit tests pass: `npm run test` — c5ad648
+- [x] 1.2 Lint passes: `npm run lint` and `npm run lint:safety` — c5ad648
+- [x] 1.3 Build passes: `npm run build` — c5ad648
+- [x] 1.4 Characterization snapshots are written against the unchanged callers — c5ad648
 
 ### Phase 2: Migrate Calendar callers
 
 #### Automated
 
-- [x] 2.1 Existing Calendar suites pass with only import changes: `npm run test` — 6d0cd13
-- [x] 2.2 No date regex outside the value module — 6d0cd13
-- [x] 2.3 Lint passes: `npm run lint` and `npm run lint:safety` — 6d0cd13
-- [x] 2.4 Build passes: `npm run build` — 6d0cd13
-- [x] 2.6 `ics.characterization.test.ts` passes with no snapshot change — 6d0cd13
+- [x] 2.1 Existing Calendar suites pass with only import changes: `npm run test` — 29927c7
+- [x] 2.2 No date regex outside the value module — 29927c7
+- [x] 2.3 Lint passes: `npm run lint` and `npm run lint:safety` — 29927c7
+- [x] 2.4 Build passes: `npm run build` — 29927c7
+- [x] 2.6 `ics.characterization.test.ts` passes with no snapshot change — 29927c7
 
 #### Manual
 
@@ -419,6 +422,6 @@ All of these have tests (`test/ics.parameterSafety.test.ts`, `test/ics.values.te
 
 #### Automated
 
-- [x] 3.1 Unit tests pass: `npm run test` — aa65544
-- [x] 3.2 Lint passes: `npm run lint` and `npm run lint:safety` — aa65544
-- [x] 3.3 Build passes: `npm run build` — aa65544
+- [x] 3.1 Unit tests pass: `npm run test` — ecc05fa
+- [x] 3.2 Lint passes: `npm run lint` and `npm run lint:safety` — ecc05fa
+- [x] 3.3 Build passes: `npm run build` — ecc05fa
