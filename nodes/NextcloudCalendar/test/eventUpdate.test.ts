@@ -1,5 +1,6 @@
-import type { IExecuteFunctions } from 'n8n-workflow';
+import type { IExecuteFunctions, INodeProperties, INodePropertyOptions } from 'n8n-workflow';
 
+import { eventDescription } from '../resources/event';
 import type { EventOperationContext } from '../resources/event/types';
 import { eventUpdate } from '../resources/event/update';
 
@@ -81,7 +82,48 @@ function createMockContext({ ics, updateFields }: MockOptions) {
 	return { context, httpRequestWithAuthentication, putBodies };
 }
 
+function allDayProperty(): INodeProperties {
+	const updateFields = eventDescription.find((property) => property.name === 'updateFields');
+	const allDay = (updateFields?.options as INodeProperties[] | undefined)?.find(
+		(option) => option.name === 'allDay',
+	);
+	if (!allDay) throw new Error('Update Fields has no allDay option');
+	return allDay;
+}
+
 describe('eventUpdate Update Fields allDay', () => {
+	it('changes only the summary when All Day is added and left at the default the UI declares', async () => {
+		const { context, putBodies } = createMockContext({
+			ics: ALL_DAY_ICS,
+			updateFields: { allDay: allDayProperty().default, summary: 'New' },
+		});
+
+		await eventUpdate(context, OP_CONTEXT);
+
+		expect(putBodies).toHaveLength(1);
+		expect(putBodies[0]).toMatch(/SUMMARY:New/);
+		expect(putBodies[0]).toMatch(/DTSTART;VALUE=DATE:20260511/);
+		expect(putBodies[0]).toMatch(/DTEND;VALUE=DATE:20260512/);
+	});
+
+	it('writes the date mode each option the UI offers stands for', async () => {
+		const dtstartByLabel: Record<string, string | undefined> = {};
+		for (const option of allDayProperty().options as INodePropertyOptions[]) {
+			const { context, putBodies } = createMockContext({
+				ics: TIMED_ICS,
+				updateFields: { allDay: option.value, summary: 'New' },
+			});
+			await eventUpdate(context, OP_CONTEXT);
+			dtstartByLabel[option.name] = putBodies[0].match(/^DTSTART.*$/m)?.[0].trim();
+		}
+
+		expect(dtstartByLabel).toEqual({
+			'Keep Current': 'DTSTART:20260511T100000Z',
+			'All Day': 'DTSTART;VALUE=DATE:20260511',
+			Timed: 'DTSTART:20260511T100000Z',
+		});
+	});
+
 	it('keeps all-day dates when All Day is added at its keep default with a summary change', async () => {
 		const { context, putBodies } = createMockContext({
 			ics: ALL_DAY_ICS,
@@ -163,6 +205,40 @@ describe('eventUpdate Update Fields allDay', () => {
 		expect(putBodies[0]).toMatch(/DTEND;VALUE=DATE:20260512/);
 	});
 
+	it.each(['true', '1', 1])(
+		'keeps the old true meaning of the expression value %j',
+		async (allDay) => {
+			const { context, putBodies } = createMockContext({
+				ics: TIMED_ICS,
+				updateFields: { allDay },
+			});
+
+			await eventUpdate(context, OP_CONTEXT);
+
+			expect(putBodies).toHaveLength(1);
+			expect(putBodies[0]).toMatch(/DTSTART;VALUE=DATE:20260511/);
+		},
+	);
+
+	it.each(['false', '0', 0])(
+		'keeps the old false meaning of the expression value %j',
+		async (allDay) => {
+			const { context, putBodies } = createMockContext({
+				ics: ALL_DAY_ICS,
+				updateFields: {
+					allDay,
+					start: '2026-05-11T10:00:00.000Z',
+					end: '2026-05-11T11:00:00.000Z',
+				},
+			});
+
+			await eventUpdate(context, OP_CONTEXT);
+
+			expect(putBodies).toHaveLength(1);
+			expect(putBodies[0]).toMatch(/DTSTART:20260511T100000Z/);
+		},
+	);
+
 	it('switches a timed event to all-day with the explicit allDay value', async () => {
 		const { context, putBodies } = createMockContext({
 			ics: TIMED_ICS,
@@ -176,15 +252,18 @@ describe('eventUpdate Update Fields allDay', () => {
 		expect(putBodies[0]).toMatch(/DTEND;VALUE=DATE:20260512/);
 	});
 
-	it('rejects an unknown All Day value with an error naming the allowed values', async () => {
-		const { context, httpRequestWithAuthentication } = createMockContext({
-			ics: ALL_DAY_ICS,
-			updateFields: { allDay: 'yes' },
-		});
+	it.each(['yes', '', null, 2])(
+		'rejects the unknown All Day value %j with an error naming the allowed values',
+		async (allDay) => {
+			const { context, httpRequestWithAuthentication } = createMockContext({
+				ics: ALL_DAY_ICS,
+				updateFields: { allDay },
+			});
 
-		await expect(eventUpdate(context, OP_CONTEXT)).rejects.toThrow(
-			/All Day must be one of keep .*allDay.*timed/,
-		);
-		expect(httpRequestWithAuthentication).not.toHaveBeenCalled();
-	});
+			await expect(eventUpdate(context, OP_CONTEXT)).rejects.toThrow(
+				/All Day must be one of keep .*allDay.*timed/,
+			);
+			expect(httpRequestWithAuthentication).not.toHaveBeenCalled();
+		},
+	);
 });
