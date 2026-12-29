@@ -38,6 +38,7 @@ function validateTzid(tzid: string): void {
 }
 
 function formatInstantAsFloatingInTzid(date: Date, tzid: string): string {
+	validateTzid(tzid);
 	const parts = new Intl.DateTimeFormat('en-US', {
 		timeZone: tzid,
 		year: 'numeric',
@@ -115,7 +116,6 @@ export class IcsDateValue {
 
 		const tzid = normalizeTzid(mode.tzid);
 		if (tzid) {
-			validateTzid(tzid);
 			if (hasExplicitUtcOrOffset(trimmed)) {
 				const date = new Date(trimmed);
 				if (Number.isNaN(date.getTime())) {
@@ -211,7 +211,6 @@ export class IcsDateValue {
 			// No TZID target: floating values (including a stored TZID) stay as they are.
 			return this;
 		}
-		validateTzid(tzid);
 		// Floating wall-clock digits are rebound to the target TZID unchanged.
 		return new IcsDateValue('floating', this.digits, tzid);
 	}

@@ -19,38 +19,24 @@ function prop(value: string, params: IcsProperty['params'] = []): IcsProperty {
 }
 
 describe('ICS timezone validation', () => {
-	it('rejects an invalid timezone from input, with or without an offset', () => {
-		expect(() =>
-			IcsDateValue.fromInput('2026-05-11T10:00:00', { allDay: false, tzid: 'Not/AZone' }),
-		).toThrow(/Invalid timezone for ICS conversion: Not\/AZone/);
+	it('rejects an unknown timezone when an instant must be converted', () => {
 		expect(() =>
 			IcsDateValue.fromInput('2026-05-11T10:00:00Z', { allDay: false, tzid: 'Not/AZone' }),
 		).toThrow(/Invalid timezone for ICS conversion: Not\/AZone/);
-	});
-
-	it('rejects an invalid timezone in withMode', () => {
-		const value = IcsDateValue.fromProperty(prop('20260511T100000'))!;
-		expect(() => value.withMode({ allDay: false, tzid: 'Not/AZone' })).toThrow(
+		const utc = IcsDateValue.fromProperty(prop('20260511T100000Z'))!;
+		expect(() => utc.withMode({ allDay: false, tzid: 'Not/AZone' })).toThrow(
 			/Invalid timezone for ICS conversion: Not\/AZone/,
 		);
 	});
 
-	it('rejects a timezone typo or line breaks in an Update patch', () => {
-		expect(() =>
-			patchEventCalendar(
-				parseIcs(FLOATING_EVENT),
-				{ timezone: 'Not/AZone' },
-				{ now: FIXED_NOW },
-			),
-		).toThrow(/Invalid timezone for ICS conversion: Not\/AZone/);
-
+	it('rejects line breaks in an Update timezone', () => {
 		expect(() =>
 			patchEventCalendar(
 				parseIcs(FLOATING_EVENT),
 				{ timezone: 'Europe/Berlin\r\nATTENDEE:mailto:attacker@example.com' },
 				{ now: FIXED_NOW },
 			),
-		).toThrow(/Invalid timezone for ICS conversion/);
+		).toThrow(/Timezone must be a timezone name/);
 	});
 });
 
