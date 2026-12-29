@@ -433,16 +433,19 @@ describe('ICS characterization: Update pairs, bumps, no-op and guards', () => {
 	});
 
 	it('bumps same-day all-day DTEND to the exclusive next day', () => {
-		const { result, serialized } = patchSerialized(TZID_EVENT, { allDay: true });
+		const { result, serialized } = patchSerialized(ALL_DAY_EVENT, {
+			start: '2026-05-13',
+			end: '2026-05-13',
+		});
 		expect(result.changed).toBe(true);
 		expect(serialized).toMatchInlineSnapshot(`
 			"BEGIN:VCALENDAR
 			VERSION:2.0
 			BEGIN:VEVENT
-			UID:tzid@example.com
-			SUMMARY:TZID event
-			DTSTART;VALUE=DATE:20260511
-			DTEND;VALUE=DATE:20260512
+			UID:allday@example.com
+			SUMMARY:All-day event
+			DTSTART;VALUE=DATE:20260513
+			DTEND;VALUE=DATE:20260514
 			DTSTAMP:20260801T120000Z
 			SEQUENCE:3
 			END:VEVENT
@@ -682,6 +685,21 @@ END:VCALENDAR`;
 		);
 		expect(message).toMatchInlineSnapshot(
 			`"Invalid floating datetime for ICS conversion: 2026-05-12"`,
+		);
+	});
+
+	it('rejects a stored UTC value that is not a real instant', () => {
+		const messageFor = (dtend: string) =>
+			errorMessageOf(() =>
+				patchSerialized(UTC_EVENT.replace('DTEND:20260511T003000Z', `DTEND:${dtend}`), {
+					timezone: 'Europe/Warsaw',
+				}),
+			);
+		expect(messageFor('20260511T250000Z')).toMatchInlineSnapshot(
+			`"Invalid datetime for timezone conversion: 2026-05-11T25:00:00Z"`,
+		);
+		expect(messageFor('20261231T235960Z')).toMatchInlineSnapshot(
+			`"Invalid datetime for timezone conversion: 2026-12-31T23:59:60Z"`,
 		);
 	});
 
