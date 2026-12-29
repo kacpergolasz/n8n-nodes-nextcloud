@@ -28,11 +28,27 @@ export function foldIcsLine(line: string, maxOctets = FOLD_OCTETS): string {
 	return parts.join('\r\n ');
 }
 
+function hasControlCharacter(value: string): boolean {
+	for (let i = 0; i < value.length; i++) {
+		const code = value.charCodeAt(i);
+		if (code < 0x20 || code === 0x7f) return true;
+	}
+	return false;
+}
+
 function formatParams(params: IcsParam[]): string {
 	if (params.length === 0) return '';
 	return (
 		';' +
-		params.map((p) => (p.value === undefined ? p.name : `${p.name}=${p.value}`)).join(';')
+		params
+			.map((p) => {
+				if (p.value === undefined) return p.name;
+				if (hasControlCharacter(p.value)) {
+					throw new Error(`Invalid control character in ICS parameter ${p.name}`);
+				}
+				return `${p.name}=${p.value}`;
+			})
+			.join(';')
 	);
 }
 

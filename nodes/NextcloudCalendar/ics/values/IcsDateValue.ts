@@ -25,6 +25,18 @@ function readTzid(params: IcsParam[]): string | undefined {
 	return normalizeTzid(found?.value);
 }
 
+function validateTzid(tzid: string): void {
+	let valid = true;
+	try {
+		new Intl.DateTimeFormat('en-US', { timeZone: tzid });
+	} catch {
+		valid = false;
+	}
+	if (!valid) {
+		throw new Error(`Invalid timezone for ICS conversion: ${tzid}`);
+	}
+}
+
 function formatInstantAsFloatingInTzid(date: Date, tzid: string): string {
 	const parts = new Intl.DateTimeFormat('en-US', {
 		timeZone: tzid,
@@ -103,6 +115,7 @@ export class IcsDateValue {
 
 		const tzid = normalizeTzid(mode.tzid);
 		if (tzid) {
+			validateTzid(tzid);
 			if (hasExplicitUtcOrOffset(trimmed)) {
 				const date = new Date(trimmed);
 				if (Number.isNaN(date.getTime())) {
@@ -198,6 +211,7 @@ export class IcsDateValue {
 			// No TZID target: floating values (including a stored TZID) stay as they are.
 			return this;
 		}
+		validateTzid(tzid);
 		// Floating wall-clock digits are rebound to the target TZID unchanged.
 		return new IcsDateValue('floating', this.digits, tzid);
 	}
