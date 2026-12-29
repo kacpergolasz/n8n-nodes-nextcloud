@@ -28,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Calendar Update: adding **All Day** to Update Fields without changing it no longer fails the update on all-day events.
 - Deck responses accept new server fields (e.g. `teamId`, `shareToken`, `externalId`) instead of rejecting them.
 - News requests send `OCS-APIRequest: true` so OAuth2 Bearer sessions pass Nextcloud's CORS middleware on write routes.
+- Calendar Update rejects a timezone that is not a valid IANA name (for example `+02:00`) with `Invalid timezone for ICS conversion` instead of writing a corrupt `TZID`.
+- Calendar Create and Update reject control characters in ICS parameter values, so a parameter can no longer add lines to the stored event.
+- Calendar Get Many no longer stalls on a malformed calendar reply while reading `DTSTART`.
 
 ## [0.3.3]
 
