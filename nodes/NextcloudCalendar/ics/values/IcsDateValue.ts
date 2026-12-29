@@ -25,20 +25,19 @@ function readTzid(params: IcsParam[]): string | undefined {
 	return normalizeTzid(found?.value);
 }
 
-function validateTzid(tzid: string): void {
-	let valid = true;
+function isIntlTimeZone(tzid: string): boolean {
 	try {
 		new Intl.DateTimeFormat('en-US', { timeZone: tzid });
+		return true;
 	} catch {
-		valid = false;
-	}
-	if (!valid) {
-		throw new Error(`Invalid timezone for ICS conversion: ${tzid}`);
+		return false;
 	}
 }
 
 function formatInstantAsFloatingInTzid(date: Date, tzid: string): string {
-	validateTzid(tzid);
+	if (!isIntlTimeZone(tzid)) {
+		throw new Error(`Invalid timezone for ICS conversion: ${tzid}`);
+	}
 	const parts = new Intl.DateTimeFormat('en-US', {
 		timeZone: tzid,
 		year: 'numeric',
@@ -105,6 +104,21 @@ export class IcsDateValue {
 	/** TZID param of a property, read even when its value does not parse (Get, Update). */
 	static tzidFromParams(params: IcsParam[]): string | undefined {
 		return readTzid(params);
+	}
+
+	/**
+	 * Reject a timezone typed by the user that would corrupt the event: TZID is written as a bare
+	 * param, so a line break or a delimiter adds content, and an offset such as `+02:00` is not a name.
+	 * Other names are kept, because Outlook ones ("W. Europe Standard Time") are in use; only
+	 * converting an instant needs Intl to know them. A TZID already stored in the event is not
+	 * checked: quoted names are legal there.
+	 */
+	static assertTimezoneInput(tzid: string): void {
+		if (/^[+-]|[\p{Cc}":;,]/u.test(tzid)) {
+			throw new Error(
+				'Timezone must be a timezone name such as Europe/Warsaw, without line breaks, quotes, colons, semicolons or commas.',
+			);
+		}
 	}
 
 	/** Convert an n8n ISO-8601-like dateTime input to an ICS value using the given mode. */

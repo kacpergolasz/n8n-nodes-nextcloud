@@ -807,3 +807,27 @@ END:VCALENDAR`;
 		expect(projected.start_tzid).toBe('Europe/Warsaw');
 	});
 });
+
+describe('ICS characterization: VALUE=DATE on a DATE-TIME (phase 2 technical review)', () => {
+	it('rewrites both dates without VALUE=DATE when All Day is turned off with the same digits', () => {
+		const ics = `BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+UID:value-date@example.com
+DTSTAMP:20260101T100000Z
+SEQUENCE:2
+SUMMARY:Mislabelled
+DTSTART;VALUE=DATE:20260511T100000
+DTEND;VALUE=DATE:20260511T110000
+END:VEVENT
+END:VCALENDAR`;
+		const { result, serialized } = patchSerialized(ics, {
+			allDay: false,
+			start: '2026-05-11T10:00:00',
+			end: '2026-05-11T11:00:00',
+		});
+		expect(result.changed).toBe(true);
+		expect(serialized).toMatch(/^DTSTART:20260511T100000\r?$/m);
+		expect(serialized).toMatch(/^DTEND:20260511T110000\r?$/m);
+	});
+});

@@ -374,7 +374,7 @@ export function parseEventHrefsFromMultistatus(xml: string): string[] {
  * tracked in #121).
  */
 export function parseDtStartFromIcs(ics: string): number | undefined {
-	const dtstartLine = ics.match(/^DTSTART(?:;[^:]*)?:([^\r\n]+)/im)?.[1];
+	const dtstartLine = ics.match(/^DTSTART(?:;[^:\r\n\u2028\u2029]*)?:([^\r\n]+)/im)?.[1];
 	if (!dtstartLine) return undefined;
 	const parsed = IcsDateValue.fromProperty({
 		name: 'DTSTART',

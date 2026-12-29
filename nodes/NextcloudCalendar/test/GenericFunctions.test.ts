@@ -294,6 +294,21 @@ END:VCALENDAR`);
 		expect(parsed.start_tzid).toBe('Europe/Warsaw');
 	});
 
+	it.each(['DTSTART:garbage', 'DTSTART:', 'SUMMARY:No start'])(
+		'gives no DTSTART time for %s',
+		(line) => {
+			expect(parseDtStartFromIcs(`BEGIN:VEVENT\n${line}\nEND:VEVENT`)).toBeUndefined();
+		},
+	);
+
+	it.each(['\n', '\u2028'])('scans many DTSTART lines without a colon in linear time (%j)', (eol) => {
+		// 720 KB: the old pattern rescanned the rest from every line and took tens of seconds.
+		const hostile = `DTSTART;${eol}`.repeat(80_000);
+		const started = performance.now();
+		expect(parseDtStartFromIcs(hostile)).toBeUndefined();
+		expect(performance.now() - started).toBeLessThan(2_000);
+	});
+
 	it('parses DTSTART from ICS (UTC, floating, date-only)', () => {
 		expect(
 			parseDtStartFromIcs(`BEGIN:VCALENDAR
