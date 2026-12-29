@@ -357,6 +357,30 @@ None: a handful of value objects per event.
 
 No stored data changes. Phase 3 changes ICS only for DURATION-only events that today fail.
 
+## Addenda
+
+### Hardening added by the technical reviews (recorded 2026-12-29, feature review F1)
+
+The phase technical reviews fixed security and robustness findings (profile X4). These changes go
+beyond the "byte-identical" promise above on purpose, and only for input that was wrong before:
+
+- **Timezone check.** A timezone that is not a valid IANA name (`+02:00`, `Europe/Berlin;X=1`,
+  unknown names) fails with `Invalid timezone for ICS conversion: <tz>`. On `main` it wrote a corrupt
+  or unknown `TZID=`, or for `Z` input surfaced Intl's `Invalid time zone specified`.
+  (`ics/values/IcsDateValue.ts`, `ics/patchEvent.ts`; technical review p2 F3)
+- **Control characters in parameters.** Serializing a parameter value with a C0 control character
+  other than tab, or DEL, throws `Invalid control character in ICS parameter <NAME>`, so a value can no longer inject
+  ICS lines. A stored event that already holds such a parameter cannot be updated.
+  (`ics/serialize.ts`; technical review p1 F5; p2 F2 kept tab allowed)
+- **DTSTART line lookup.** `parseDtStartFromIcs` no longer lets a parameter span lines (fixes
+  catastrophic backtracking on malformed replies). Only malformed ICS is affected. (technical review p2 F4)
+- **New messages for inputs that used to fail differently:** `Date is out of range: the year must be
+  between 0000 and 9999.` (also the same-day all-day bump on 9999-12-31), `Invalid DURATION value: <v>`,
+  and an event with DURATION but no DTSTART now reports the missing DTSTART.
+
+All of these have tests (`test/ics.parameterSafety.test.ts`, `test/ics.values.test.ts`,
+`test/GenericFunctions.test.ts`).
+
 ## References
 
 - Feature issue: #59; parent #58; siblings #60 (PR #67), #61, #121
@@ -372,20 +396,20 @@ No stored data changes. Phase 3 changes ICS only for DURATION-only events that t
 
 #### Automated
 
-- [x] 1.1 Unit tests pass: `npm run test` — 1e98e72
-- [x] 1.2 Lint passes: `npm run lint` and `npm run lint:safety` — 1e98e72
-- [x] 1.3 Build passes: `npm run build` — 1e98e72
-- [x] 1.4 Characterization snapshots are written against the unchanged callers — 1e98e72
+- [x] 1.1 Unit tests pass: `npm run test` — a940d97
+- [x] 1.2 Lint passes: `npm run lint` and `npm run lint:safety` — a940d97
+- [x] 1.3 Build passes: `npm run build` — a940d97
+- [x] 1.4 Characterization snapshots are written against the unchanged callers — a940d97
 
 ### Phase 2: Migrate Calendar callers
 
 #### Automated
 
-- [x] 2.1 Existing Calendar suites pass with only import changes: `npm run test` — fabf047
-- [x] 2.2 No date regex outside the value module — fabf047
-- [x] 2.3 Lint passes: `npm run lint` and `npm run lint:safety` — fabf047
-- [x] 2.4 Build passes: `npm run build` — fabf047
-- [x] 2.6 `ics.characterization.test.ts` passes with no snapshot change — fabf047
+- [x] 2.1 Existing Calendar suites pass with only import changes: `npm run test` — 6d0cd13
+- [x] 2.2 No date regex outside the value module — 6d0cd13
+- [x] 2.3 Lint passes: `npm run lint` and `npm run lint:safety` — 6d0cd13
+- [x] 2.4 Build passes: `npm run build` — 6d0cd13
+- [x] 2.6 `ics.characterization.test.ts` passes with no snapshot change — 6d0cd13
 
 #### Manual
 
@@ -395,6 +419,6 @@ No stored data changes. Phase 3 changes ICS only for DURATION-only events that t
 
 #### Automated
 
-- [x] 3.1 Unit tests pass: `npm run test` — 3529952
-- [x] 3.2 Lint passes: `npm run lint` and `npm run lint:safety` — 3529952
-- [x] 3.3 Build passes: `npm run build` — 3529952
+- [x] 3.1 Unit tests pass: `npm run test` — aa65544
+- [x] 3.2 Lint passes: `npm run lint` and `npm run lint:safety` — aa65544
+- [x] 3.3 Build passes: `npm run build` — aa65544

@@ -38,24 +38,23 @@ describe('ICS timezone validation', () => {
 		},
 	);
 
-	it.each([
-		'W. Europe Standard Time',
-		'/mozilla.org/20050126_1/Europe/Berlin',
-		'"Europe/Berlin"',
-	])('keeps the stored TZID %s when only End changes', (tzid) => {
-		const ics = FLOATING_EVENT.replace('DTSTART:', `DTSTART;TZID=${tzid}:`).replace(
-			'DTEND:',
-			`DTEND;TZID=${tzid}:`,
-		);
-		const { calendar } = patchEventCalendar(
-			parseIcs(ics),
-			{ end: '2026-05-11T12:00:00' },
-			{ now: FIXED_NOW },
-		);
-		const lines = serializeIcs(calendar).split('\r\n');
-		expect(lines).toContain(`DTSTART;TZID=${tzid}:20260511T100000`);
-		expect(lines).toContain(`DTEND;TZID=${tzid}:20260511T120000`);
-	});
+	it.each(['W. Europe Standard Time', '/mozilla.org/20050126_1/Europe/Berlin', '"Europe/Berlin"'])(
+		'keeps the stored TZID %s when only End changes',
+		(tzid) => {
+			const ics = FLOATING_EVENT.replace('DTSTART:', `DTSTART;TZID=${tzid}:`).replace(
+				'DTEND:',
+				`DTEND;TZID=${tzid}:`,
+			);
+			const { calendar } = patchEventCalendar(
+				parseIcs(ics),
+				{ end: '2026-05-11T12:00:00' },
+				{ now: FIXED_NOW },
+			);
+			const lines = serializeIcs(calendar).split('\r\n');
+			expect(lines).toContain(`DTSTART;TZID=${tzid}:20260511T100000`);
+			expect(lines).toContain(`DTEND;TZID=${tzid}:20260511T120000`);
+		},
+	);
 
 	it('rejects line breaks in an Update timezone', () => {
 		expect(() =>
@@ -100,14 +99,10 @@ describe('serializeIcs parameter safety', () => {
 			],
 		};
 
-		expect(() => serializeIcs(calendar)).toThrow(
-			/Invalid control character in ICS parameter TZID/,
-		);
+		expect(() => serializeIcs(calendar)).toThrow(/Invalid control character in ICS parameter TZID/);
 
 		calendar.components[0].properties[0].params = [{ name: 'TZID', value: 'Europe\u0000Berlin' }];
-		expect(() => serializeIcs(calendar)).toThrow(
-			/Invalid control character in ICS parameter TZID/,
-		);
+		expect(() => serializeIcs(calendar)).toThrow(/Invalid control character in ICS parameter TZID/);
 	});
 
 	it.each(['\r', '\n', '\u0000', '\u001f', '\u007f'])('rejects control character %j', (ch) => {
@@ -116,7 +111,9 @@ describe('serializeIcs parameter safety', () => {
 			properties: [prop('20260511T100000', [{ name: 'TZID', value: `a${ch}b` }])],
 			components: [],
 		};
-		expect(() => serializeIcs(component)).toThrow(/Invalid control character in ICS parameter TZID/);
+		expect(() => serializeIcs(component)).toThrow(
+			/Invalid control character in ICS parameter TZID/,
+		);
 	});
 
 	it('updates an event whose stored parameter contains a tab', () => {
