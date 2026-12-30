@@ -106,4 +106,14 @@ describe('NextcloudDeck Card -> Move', () => {
 			}),
 		);
 	});
+
+	it('fails instead of returning moved: true when the reply is not JSON', async () => {
+		const { context, httpRequestWithAuthentication } = createMoveContext();
+		httpRequestWithAuthentication.mockImplementation(async () => '<html>Login</html>');
+
+		await expect(new NextcloudDeck().execute.call(context)).rejects.toThrow(
+			'the action may have been applied',
+		);
+		expect(httpRequestWithAuthentication).toHaveBeenCalledTimes(1);
+	});
 });
