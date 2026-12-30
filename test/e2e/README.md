@@ -32,7 +32,7 @@ get a 429.
 | `deck-oauth2.e2e.test.ts` | Deck under OAuth2 and Basic Auth.                                                                             |
 | `news-oauth2.e2e.test.ts` | News under OAuth2 and Basic Auth.                                                                             |
 | `suiteBearerProbe.e2e.test.ts` | Deck and News REST bases accept an OAuth2 Bearer token.                                                |
-| `action-responses.e2e.test.ts` | Records what News and Files actions answer on success (`[]`, `null`, OCS `data: []`) and runs them through the nodes. |
+| `action-responses.e2e.test.ts` | Records what News, Files and Deck body-discarding writes answer on success (`[]`, `null`, card list, objects, OCS `data: []`), checks them with `parseEmpty`, and runs the actions plus Deck Card → Move through the nodes. |
 
 Live OAuth2 app suites follow the `{app}-oauth2.e2e.test.ts` naming convention.
 
