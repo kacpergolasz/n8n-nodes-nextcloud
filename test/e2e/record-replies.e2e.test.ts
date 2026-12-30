@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 import { inject } from 'vitest';
 
-import { authenticatedRawRequest } from './http';
+import { authenticatedRawCall, authenticatedRawRequest } from './http';
 import { compose, ensureApp, occ } from './nextcloud';
 import { ADMIN } from './oauth2';
 
@@ -19,6 +19,9 @@ import { ADMIN } from './oauth2';
 const REPLIES_ROOT = fileURLToPath(new URL('../fixtures/replies/', import.meta.url));
 const DECK_API = '/index.php/apps/deck/api/v1.0';
 const NEWS_API = '/index.php/apps/news/api/v1-3';
+const FILES_DAV = `/remote.php/dav/files/${ADMIN.user}`;
+const OCS_SHARES_API = '/ocs/v2.php/apps/files_sharing/api/v1/shares';
+const OCS_VALIDATE_API = '/ocs/v2.php/apps/password_policy/api/v1/validate?format=json';
 const RUN_ID = Date.now().toString(36);
 const AUTH_HEADER = `Basic ${Buffer.from(`${ADMIN.user}:${ADMIN.password}`).toString('base64')}`;
 
@@ -94,19 +97,29 @@ async function record(
 	path: string,
 	options: {
 		body?: unknown;
+		rawBody?: string | Buffer;
+		headers?: Record<string, string>;
 		extension?: 'json' | 'xml' | 'ics' | 'bin';
 		authHeader?: string;
 		requireImage?: boolean;
+		headerNotes?: string[];
 	} = {},
 ): Promise<unknown> {
-	const reply = await authenticatedRawRequest(
-		nextcloudUrl,
-		options.authHeader ?? AUTH_HEADER,
-		method,
-		path,
-		options.body,
-	);
-	if (reply.status < 200 || reply.status >= 300) {
+	const authHeader = options.authHeader ?? AUTH_HEADER;
+	const reply =
+		options.rawBody !== undefined || options.headers !== undefined
+			? await authenticatedRawCall(nextcloudUrl, authHeader, method, path, {
+					headers: options.headers,
+					body:
+						options.rawBody !== undefined
+							? options.rawBody
+							: options.body === undefined
+								? undefined
+								: JSON.stringify(options.body),
+				})
+			: await authenticatedRawRequest(nextcloudUrl, authHeader, method, path, options.body);
+	const ok = (reply.status >= 200 && reply.status < 300) || reply.status === 207;
+	if (!ok) {
 		throw new Error(
 			`Recording ${app}/${name} failed: ${method} ${path} -> ${reply.status}: ` +
 				reply.text.slice(0, 500),
@@ -126,6 +139,7 @@ async function record(
 		`# request: ${method} ${path}`,
 		`# status: ${reply.status}`,
 		`# nextcloud: ${nextcloudVersion}`,
+		...(options.headerNotes ?? []).map((note) => `# ${note}`),
 		'# ---',
 		'',
 	].join('\n');
@@ -158,7 +172,14 @@ function publishNewsFeed(fileName: string, faviconName: string, title: string): 
 			.join('') +
 		`</channel></rss>`
 	).replace(/'/g, "'\\''");
-	compose('exec', '-T', 'nextcloud', 'sh', '-c', `printf '%s' '${xml}' > /var/www/html/${fileName}`);
+	compose(
+		'exec',
+		'-T',
+		'nextcloud',
+		'sh',
+		'-c',
+		`printf '%s' '${xml}' > /var/www/html/${fileName}`,
+	);
 	compose(
 		'exec',
 		'-T',
@@ -182,6 +203,270 @@ function ownerUid(card: DeckCardLike): string {
 		return card.owner.uid?.trim() || card.owner.primaryKey?.trim() || '';
 	}
 	return '';
+}
+
+const FILES_PROPFIND_BODY = `<?xml version="1.0" encoding="utf-8" ?>
+<d:propfind xmlns:d="DAV:">
+	<d:prop>
+		<d:getetag />
+		<d:getcontenttype />
+		<d:getcontentlength />
+		<d:getlastmodified />
+		<d:resourcetype />
+	</d:prop>
+</d:propfind>`;
+
+const FILES_DAV_HEADERS = {
+	Depth: '1',
+	'Content-Type': 'application/xml; charset=utf-8',
+	Accept: 'application/xml',
+};
+
+const OCS_JSON_HEADERS = {
+	'OCS-APIRequest': 'true',
+	Accept: 'application/json',
+};
+
+const OCS_FORM_HEADERS = {
+	...OCS_JSON_HEADERS,
+	'Content-Type': 'application/x-www-form-urlencoded',
+};
+
+const OCS_JSON_BODY_HEADERS = {
+	...OCS_JSON_HEADERS,
+	'Content-Type': 'application/json',
+};
+
+function filesHref(...segments: string[]): string {
+	return `${FILES_DAV}/${segments.map((segment) => encodeURIComponent(segment)).join('/')}`;
+}
+
+function propfindHrefs(xml: string): string[] {
+	const hrefs: string[] = [];
+	const pattern = /<[^>]*:?response>[\s\S]*?<[^>]*:?href>([^<]+)<\/[^>]*:?href>/gi;
+	let match: RegExpExecArray | null;
+	while ((match = pattern.exec(xml)) !== null) {
+		hrefs.push(match[1].trim());
+	}
+	return hrefs;
+}
+
+async function callRaw(
+	method: string,
+	path: string,
+	request: { headers?: Record<string, string>; body?: string | Buffer } = {},
+): Promise<Awaited<ReturnType<typeof authenticatedRawCall>>> {
+	return await authenticatedRawCall(nextcloudUrl, AUTH_HEADER, method, path, request);
+}
+
+async function cleanFilesRoot(): Promise<void> {
+	const listing = await callRaw('PROPFIND', FILES_DAV, {
+		headers: FILES_DAV_HEADERS,
+		body: FILES_PROPFIND_BODY,
+	});
+	if (listing.status !== 207) {
+		throw new Error(`Files root PROPFIND -> ${listing.status}: ${listing.text.slice(0, 300)}`);
+	}
+	const self = FILES_DAV;
+	for (const href of propfindHrefs(listing.text)) {
+		if (href.replace(/\/+$/, '') === self) continue;
+		const removed = await callRaw('DELETE', href, { headers: {} });
+		if (removed.status >= 300 && removed.status !== 404) {
+			throw new Error(`Removing ${href} -> ${removed.status}: ${removed.text.slice(0, 300)}`);
+		}
+	}
+}
+
+const SHARE_USER = 'e2e-sharee';
+
+function ensureShareUser(): void {
+	const users = JSON.parse(occ('user:list', '--output=json')) as Record<string, unknown>;
+	if (SHARE_USER in users) return;
+	compose(
+		'exec',
+		'-T',
+		'-e',
+		`OC_PASS=${SHARE_USER}-password`,
+		'-u',
+		'www-data',
+		'nextcloud',
+		'php',
+		'occ',
+		'user:add',
+		'--password-from-env',
+		SHARE_USER,
+	);
+}
+
+async function cleanOcsShares(): Promise<void> {
+	const reply = await authenticatedRawRequest(
+		nextcloudUrl,
+		AUTH_HEADER,
+		'GET',
+		`${OCS_SHARES_API}?format=json`,
+	);
+	if (reply.status < 200 || reply.status >= 300) return;
+	const parsed = JSON.parse(reply.text) as { ocs?: { data?: Array<{ id: number | string }> } };
+	for (const share of parsed.ocs?.data ?? []) {
+		const removed = await callRaw('DELETE', `${OCS_SHARES_API}/${share.id}?format=json`, {
+			headers: OCS_JSON_HEADERS,
+		});
+		if (removed.status >= 300 && removed.status !== 404) {
+			throw new Error(
+				`Removing share ${share.id} -> ${removed.status}: ${removed.text.slice(0, 300)}`,
+			);
+		}
+	}
+}
+
+async function recordFilesResponses(): Promise<void> {
+	await cleanOcsShares();
+	await cleanFilesRoot();
+	ensureShareUser();
+
+	const reportBytes = Buffer.from('E2E Files report fixture\n');
+	const notesBytes = Buffer.from('E2E Files notes fixture\n');
+	const percentBytes = Buffer.from('E2E Files percent fixture\n');
+
+	await record('files', 'file.upload', 'PUT', filesHref('report.pdf'), {
+		rawBody: reportBytes,
+		headers: { 'Content-Type': 'application/pdf' },
+	});
+	await callRaw('PUT', filesHref('notes.txt'), {
+		headers: { 'Content-Type': 'text/plain' },
+		body: notesBytes,
+	});
+	await record('files', 'folder.create', 'MKCOL', filesHref('Subfolder'), { headers: {} });
+	await record('files', 'file.download', 'GET', filesHref('report.pdf'), {
+		headers: {},
+		extension: 'bin',
+	});
+	await record('files', 'folder.list.empty', 'PROPFIND', filesHref('Subfolder'), {
+		headers: FILES_DAV_HEADERS,
+		rawBody: FILES_PROPFIND_BODY,
+		extension: 'xml',
+	});
+	await record('files', 'folder.list', 'PROPFIND', FILES_DAV, {
+		headers: FILES_DAV_HEADERS,
+		rawBody: FILES_PROPFIND_BODY,
+		extension: 'xml',
+	});
+
+	await record('files', 'file.copy', 'COPY', filesHref('report.pdf'), {
+		headers: {
+			Destination: filesHref('copied.pdf'),
+			Overwrite: 'T',
+		},
+	});
+	await record('files', 'file.move', 'MOVE', filesHref('copied.pdf'), {
+		headers: {
+			Destination: filesHref('moved.pdf'),
+			Overwrite: 'F',
+		},
+	});
+	await record('files', 'file.delete', 'DELETE', filesHref('moved.pdf'), { headers: {} });
+
+	await record('files', 'folder.copy', 'COPY', filesHref('Subfolder'), {
+		headers: {
+			Destination: filesHref('Subfolder Copy'),
+			Overwrite: 'T',
+		},
+	});
+	await record('files', 'folder.move', 'MOVE', filesHref('Subfolder Copy'), {
+		headers: {
+			Destination: filesHref('Subfolder Moved'),
+			Overwrite: 'F',
+		},
+	});
+	await record('files', 'folder.delete', 'DELETE', filesHref('Subfolder Moved'), {
+		headers: {},
+	});
+
+	await callRaw('MKCOL', filesHref('Percent'), { headers: {} });
+	await callRaw('PUT', filesHref('Percent', '100% done.txt'), {
+		headers: { 'Content-Type': 'text/plain' },
+		body: percentBytes,
+	});
+	await record('files', 'folder.list.percent', 'PROPFIND', filesHref('Percent'), {
+		headers: FILES_DAV_HEADERS,
+		rawBody: FILES_PROPFIND_BODY,
+		extension: 'xml',
+	});
+
+	const shareOneReply = (await record(
+		'files',
+		'share.create',
+		'POST',
+		`${OCS_SHARES_API}?format=json`,
+		{
+			headers: OCS_FORM_HEADERS,
+			rawBody: new URLSearchParams({
+				path: '/report.pdf',
+				shareType: '0',
+				shareWith: SHARE_USER,
+				permissions: '1',
+			}).toString(),
+		},
+	)) as { ocs: { data: { id: number | string } } };
+	const shareOneId = shareOneReply.ocs.data.id;
+	const createShareRaw = async (body: Record<string, string>): Promise<number | string> => {
+		const reply = await callRaw('POST', `${OCS_SHARES_API}?format=json`, {
+			headers: OCS_FORM_HEADERS,
+			body: new URLSearchParams(body).toString(),
+		});
+		if (reply.status < 200 || reply.status >= 300) {
+			throw new Error(`Share create -> ${reply.status}: ${reply.text.slice(0, 300)}`);
+		}
+		const parsed = JSON.parse(reply.text) as { ocs: { data: { id: number | string } } };
+		return parsed.ocs.data.id;
+	};
+	const shareTwoId = await createShareRaw({
+		path: '/Subfolder',
+		shareType: '0',
+		shareWith: SHARE_USER,
+		permissions: '1',
+	});
+	const shareThreeId = await createShareRaw({
+		path: '/notes.txt',
+		shareType: '0',
+		shareWith: SHARE_USER,
+		permissions: '1',
+	});
+
+	await record('files', 'share.get', 'GET', `${OCS_SHARES_API}/${shareOneId}?format=json`, {
+		headers: OCS_JSON_HEADERS,
+	});
+	await record('files', 'share.list', 'GET', `${OCS_SHARES_API}?format=json`, {
+		headers: OCS_JSON_HEADERS,
+	});
+	await record('files', 'share.update', 'PUT', `${OCS_SHARES_API}/${shareOneId}?format=json`, {
+		headers: OCS_FORM_HEADERS,
+		rawBody: new URLSearchParams({ permissions: '1' }).toString(),
+	});
+	await record('files', 'share.delete', 'DELETE', `${OCS_SHARES_API}/${shareThreeId}?format=json`, {
+		headers: OCS_JSON_HEADERS,
+	});
+
+	await record('files', 'password.validate.pass', 'POST', OCS_VALIDATE_API, {
+		headers: OCS_JSON_BODY_HEADERS,
+		rawBody: JSON.stringify({
+			password: 'Very-Long-Valid-Password-123!@#',
+			context: 'sharing',
+		}),
+		headerNotes: ['validation: passed'],
+	});
+	await record('files', 'password.validate.fail', 'POST', OCS_VALIDATE_API, {
+		headers: OCS_JSON_BODY_HEADERS,
+		rawBody: JSON.stringify({ password: 'short', context: 'sharing' }),
+		headerNotes: ['validation: failed'],
+	});
+
+	await callRaw('DELETE', `${OCS_SHARES_API}/${shareOneId}?format=json`, {
+		headers: OCS_JSON_HEADERS,
+	});
+	await callRaw('DELETE', `${OCS_SHARES_API}/${shareTwoId}?format=json`, {
+		headers: OCS_JSON_HEADERS,
+	});
 }
 
 describeRecord('record raw Nextcloud replies', () => {
@@ -363,11 +648,9 @@ describeRecord('record raw Nextcloud replies', () => {
 			body: { name: `E2E News Folder One ${RUN_ID}` },
 		})) as unknown as { folders: NewsFolderLike[] };
 		const folderOneId = folderOne.folders[0].id;
-		const folderTwo = await callJson<{ folders: NewsFolderLike[] }>(
-			'POST',
-			`${NEWS_API}/folders`,
-			{ name: `E2E News Folder Two ${RUN_ID}` },
-		);
+		const folderTwo = await callJson<{ folders: NewsFolderLike[] }>('POST', `${NEWS_API}/folders`, {
+			name: `E2E News Folder Two ${RUN_ID}`,
+		});
 		const folderTwoId = folderTwo.folders[0].id;
 
 		await record('news', 'folders.list', 'GET', `${NEWS_API}/folders`);
@@ -431,12 +714,7 @@ describeRecord('record raw Nextcloud replies', () => {
 		);
 
 		for (const action of ['read', 'unread', 'star', 'unstar'] as const) {
-			await record(
-				'news',
-				`item.${action}`,
-				'POST',
-				`${NEWS_API}/items/${itemIds[0]}/${action}`,
-			);
+			await record('news', `item.${action}`, 'POST', `${NEWS_API}/items/${itemIds[0]}/${action}`);
 		}
 		for (const action of ['read', 'unread', 'star', 'unstar'] as const) {
 			await record('news', `items.${action}`, 'POST', `${NEWS_API}/items/${action}/multiple`, {
@@ -444,13 +722,10 @@ describeRecord('record raw Nextcloud replies', () => {
 			});
 		}
 
-		await record(
-			'news',
-			'feed.favicon',
-			'GET',
-			`${NEWS_API}/favicon/${feedUrlHash(feedOne.url)}`,
-			{ extension: 'bin', requireImage: true },
-		);
+		await record('news', 'feed.favicon', 'GET', `${NEWS_API}/favicon/${feedUrlHash(feedOne.url)}`, {
+			extension: 'bin',
+			requireImage: true,
+		});
 
 		await record('news', 'feed.delete', 'DELETE', `${NEWS_API}/feeds/${feedTwo.id}`);
 		await record('news', 'folder.delete', 'DELETE', `${NEWS_API}/folders/${folderTwoId}`);
@@ -460,5 +735,9 @@ describeRecord('record raw Nextcloud replies', () => {
 
 		await callJson('DELETE', `${NEWS_API}/feeds/${feedOne.id}`);
 		await callJson('DELETE', `${NEWS_API}/folders/${folderOneId}`);
+	});
+
+	it('records Files replies', async () => {
+		await recordFilesResponses();
 	});
 });
