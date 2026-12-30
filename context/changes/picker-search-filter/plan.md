@@ -25,7 +25,7 @@ Each one loads `{ name, value }` options and maps them straight into `results`.
 
 - The Files and Files Trigger pickers already filter: a trimmed, case-insensitive substring
   match, where empty text matches everything (`nodes/NextcloudFiles/shared/filesPaths.ts:169`).
-- `runListSearch` calls the method with no arguments (`nodes/shared/test/executeHarness.ts:370`),
+- `runListSearch` calls the method with no arguments (`nodes/shared/test/executeHarness.ts:410`),
   so tests cannot pass typed text yet.
 - None of the seven paginates: each loads the full list in one request, so filtering the
   loaded list is complete.
@@ -106,6 +106,15 @@ go in `nodes/NextcloudNewsTrigger/test/NextcloudNewsTrigger.listSearch.test.ts` 
 empty or missing filter. Each of the seven methods has a match, a no-match and an empty-filter case
 run through `runListSearch`, using the existing reply fixtures. The `getFeeds` methods also have one
 case combining a selected folder with typed text.
+
+#### 5. Changelog
+
+**File**: `CHANGELOG.md`
+
+**Intent**: Record the user-visible fix.
+
+**Contract**: one line under `[Unreleased]` → `Fixed`: the Calendar, Deck, News and News Trigger
+pickers now narrow by the typed text.
 
 ### Success Criteria:
 

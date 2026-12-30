@@ -31,7 +31,8 @@ data or settings.
 
 ## Scope
 
-**In scope:** the shared helper, the seven methods, a `filter` input on the test harness, tests.
+**In scope:** the shared helper, the seven methods, a `filter` input on the test harness, tests,
+a CHANGELOG line.
 
 **Out of scope:** Files pickers, server-side search, id or fuzzy matching, pagination, merging the
 duplicated News Trigger files.
