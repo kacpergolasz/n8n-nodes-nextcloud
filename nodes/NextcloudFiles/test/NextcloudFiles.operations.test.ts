@@ -1191,3 +1191,253 @@ describe('NextcloudFiles picker through listSearch', () => {
 		});
 	});
 });
+
+function httpError(statusCode: number) {
+	return Object.assign(new Error(`Request failed with status code ${statusCode}`), { statusCode });
+}
+
+// OCS calls ignore the HTTP status, so a refusal arrives as a normal reply with a failed envelope.
+const ocsRefusal = {
+	ocs: { meta: { status: 'failure', statuscode: 403, message: 'Refused by server' }, data: [] },
+};
+
+const transferParams = {
+	path: locator('/report.pdf'),
+	destinationPath: '/Archive/report.pdf',
+	overwrite: false,
+};
+
+const refusedOperations: Array<{
+	name: string;
+	params: Record<string, unknown>;
+	replies: unknown[];
+}> = [
+	{
+		name: 'file upload',
+		params: {
+			resource: 'file',
+			operation: 'upload',
+			path: locator('/report.pdf'),
+			binaryPropertyName: 'data',
+		},
+		replies: [httpError(403)],
+	},
+	{
+		name: 'file download',
+		params: {
+			resource: 'file',
+			operation: 'download',
+			path: locator('/report.pdf'),
+			binaryPropertyName: 'data',
+		},
+		replies: [httpError(403)],
+	},
+	{
+		name: 'file delete',
+		params: { resource: 'file', operation: 'delete', path: locator('/report.pdf') },
+		replies: [httpError(403)],
+	},
+	...['file', 'folder'].flatMap((resource) =>
+		['copy', 'move'].map((operation) => ({
+			name: `${resource} ${operation}`,
+			params: { resource, operation, ...transferParams },
+			replies: [httpError(403)],
+		})),
+	),
+	...['create', 'delete'].map((operation) => ({
+		name: `folder ${operation}`,
+		params: { resource: 'folder', operation, path: locator('/Subfolder') },
+		replies: [httpError(403)],
+	})),
+	{
+		name: 'folder list',
+		params: { resource: 'folder', operation: 'list', path: locator('/'), returnAll: true },
+		replies: [httpError(403)],
+	},
+	{
+		name: 'share create',
+		params: {
+			resource: 'share',
+			operation: 'create',
+			path: locator('/report.pdf'),
+			shareType: 0,
+			shareWith: 'bob',
+			permissions: ['read'],
+		},
+		replies: [ocsRefusal],
+	},
+	{
+		name: 'share get many',
+		params: { resource: 'share', operation: 'getAll', returnAll: true },
+		replies: [ocsRefusal],
+	},
+	{
+		name: 'share update (read refused)',
+		params: {
+			resource: 'share',
+			operation: 'update',
+			shareId: '1',
+			updateFields: { expireDate: '2027-01-31' },
+		},
+		replies: [ocsRefusal],
+	},
+	{
+		name: 'share update (write refused)',
+		params: {
+			resource: 'share',
+			operation: 'update',
+			shareId: '1',
+			updateFields: { expireDate: '2027-01-31' },
+		},
+		replies: [shareGetRaw, ocsRefusal],
+	},
+	{
+		name: 'share delete',
+		params: { resource: 'share', operation: 'delete', shareId: '1' },
+		replies: [ocsRefusal],
+	},
+];
+
+const uploadBinary = { data: { data: 'eA==', fileName: 'report.pdf' } };
+
+describe('NextcloudFiles refused and invalid operations through execute', () => {
+	const node = new NextcloudFiles();
+
+	it.each(refusedOperations)('$name fails instead of reporting success', async (refused) => {
+		const items = [{ params: refused.params, binary: uploadBinary }];
+
+		await expect(runExecute(node, { items, replies: refused.replies })).rejects.toMatchObject({
+			name: 'NodeApiError',
+			httpCode: '403',
+		});
+
+		const { output } = await runExecute(node, {
+			items,
+			replies: refused.replies,
+			continueOnFail: true,
+		});
+		expect(output[0]).toEqual([
+			{ json: { error: expect.any(String), statusCode: 403 }, pairedItem: { item: 0 } },
+		]);
+	});
+
+	it('share update does not send a password the policy rejects', async () => {
+		const { output } = await runExecute(node, {
+			items: [
+				{
+					params: {
+						resource: 'share',
+						operation: 'update',
+						shareId: '1',
+						updateFields: { password: 'short' },
+					},
+				},
+			],
+			replies: [shareGetRaw, validateFailRaw],
+			continueOnFail: true,
+		});
+
+		expect(output[0]).toEqual([{ json: { error: failReason }, pairedItem: { item: 0 } }]);
+	});
+
+	it.each(
+		['delete', 'update'].flatMap((operation) =>
+			['', 'abc', '0'].map((shareId) => ({ operation, shareId })),
+		),
+	)('share $operation sends nothing for share id "$shareId"', async ({ operation, shareId }) => {
+		const { output, requests } = await runExecute(node, {
+			items: [{ params: { resource: 'share', operation, shareId } }],
+			replies: [],
+			continueOnFail: true,
+		});
+
+		expect(requests).toHaveLength(0);
+		expect(output[0][0].json.error).toContain('Share ID');
+	});
+
+	it('encodes URL-significant characters in the path and the Destination', async () => {
+		const name = '/a #1?&100%.txt';
+		const encoded = `${FILES_ROOT}/a%20%231%3F%26100%25.txt`;
+		const { requests } = await runExecute(node, {
+			items: [
+				{
+					params: {
+						resource: 'file',
+						operation: 'move',
+						path: locator(name),
+						destinationPath: `/Archive${name}`,
+						overwrite: false,
+					},
+				},
+			],
+			replies: [fileMoveReply],
+		});
+
+		expect(requests[0].url).toBe(encoded);
+		expect(requests[0].headers?.Destination).toBe(`${FILES_ROOT}/Archive/a%20%231%3F%26100%25.txt`);
+	});
+
+	it('share get many reports an empty list and normalizes the path filter', async () => {
+		const { output, requests } = await runExecute(node, {
+			items: [
+				{
+					params: {
+						resource: 'share',
+						operation: 'getAll',
+						filterPath: 'report.pdf/',
+						returnAll: true,
+					},
+				},
+			],
+			replies: [{ ocs: { meta: { status: 'ok', statuscode: 200 }, data: [] } }],
+		});
+
+		expect(requests[0].url).toBe(`${OCS_SHARES}?format=json&path=%2Freport.pdf`);
+		expect(output[0]).toEqual([{ json: { empty: true }, pairedItem: { item: 0 } }]);
+	});
+});
+
+describe('NextcloudFiles picker filter, paging and failure', () => {
+	const scope = { resource: 'file', operation: 'download' };
+
+	it('getFolders applies the search filter', async () => {
+		const { result } = await runListSearch(
+			function () {
+				return getFolders.call(this, 'notes');
+			},
+			{ replies: [folderListXml, folderListEmptyXml], currentParams: scope },
+		);
+
+		expect(result.results).toEqual([{ name: '📄 notes.txt', value: '/notes.txt' }]);
+	});
+
+	it('getFolders serves the second page from the first listing', async () => {
+		const responses = Array.from({ length: 60 }, (_, index) => {
+			const file = `page-${String(index).padStart(2, '0')}.txt`;
+			return `<d:response><d:href>${DAV_PATH}/${file}</d:href><d:propstat><d:prop><d:resourcetype/></d:prop></d:propstat></d:response>`;
+		});
+		const listing = `<d:multistatus xmlns:d="DAV:">${responses.join('')}</d:multistatus>`;
+		const first = await runListSearch(
+			function () {
+				return getFolders.call(this, 'page-');
+			},
+			{ replies: [listing], currentParams: scope },
+		);
+		const second = await runListSearch(
+			function () {
+				return getFolders.call(this, 'page-', String(first.result.paginationToken));
+			},
+			{ replies: [], currentParams: scope },
+		);
+
+		expect(first.result.results).toHaveLength(50);
+		expect(second.result.results).toHaveLength(10);
+		expect(second.result.results[0].value).toBe('/page-50.txt');
+	});
+
+	it('getFolders rejects when the listing is refused', async () => {
+		await expect(
+			runListSearch(getFolders, { replies: [httpError(403)], currentParams: scope }),
+		).rejects.toMatchObject({ name: 'NodeApiError' });
+	});
+});

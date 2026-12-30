@@ -1,7 +1,8 @@
 import type { IDataObject } from 'n8n-workflow';
 
-import { loadReply, runPoll } from '../../shared/test/executeHarness';
+import { loadReply, runListSearch, runPoll } from '../../shared/test/executeHarness';
 import { LAST_TIME_CHECKED_KEY } from '../../shared/pollHelpers';
+import { getFolders } from '../listSearch/getFolders';
 import { NextcloudFilesTrigger } from '../NextcloudFilesTrigger.node';
 import { SNAPSHOT_KEY, WATCHED_FOLDER_KEY } from '../pollDirectory';
 
@@ -60,6 +61,7 @@ const reportContentType = tagValue(reportBlock, 'getcontenttype');
 if (!originalEtag || reportLastModified === undefined || reportSizeRaw === undefined) {
 	throw new Error('folder.list fixture is missing report.pdf properties');
 }
+// The node returns the etag's XML entities undecoded today (#184).
 const changedEtag = '&quot;changed-etag&quot;';
 const changedListingXml = folderListXml.replace(originalEtag, changedEtag);
 if (changedListingXml === folderListXml) {
@@ -155,5 +157,82 @@ describe('NextcloudFilesTrigger operations through poll', () => {
 		expect(unchanged.requests).toHaveLength(1);
 		expectPropfind(unchanged.requests[0]);
 		expect(unchanged.output).toBeNull();
+	});
+});
+
+describe('NextcloudFilesTrigger poll state', () => {
+	const node = new NextcloudFilesTrigger();
+	const items = [{ params: { folderToWatch: locator('/'), event: ['fileUpdated'] } }];
+
+	it('leaves the snapshot alone on a manual test step', async () => {
+		const staticData: IDataObject = {};
+		await runPoll(node, { items, replies: [folderListXml], staticData });
+		const seeded = structuredClone(staticData);
+
+		const manual = await runPoll(node, {
+			items,
+			replies: [changedListingXml],
+			staticData,
+			mode: 'manual',
+		});
+
+		expect(manual.output).not.toBeNull();
+		expect(staticData).toEqual(seeded);
+	});
+
+	it('fails activation when the first listing is refused, then stays quiet once seeded', async () => {
+		const refused = Object.assign(new Error('Forbidden'), { statusCode: 403 });
+		const staticData: IDataObject = {};
+
+		await expect(runPoll(node, { items, replies: [refused], staticData })).rejects.toThrow();
+
+		await runPoll(node, { items, replies: [folderListXml], staticData });
+		const seeded = structuredClone(staticData);
+		const later = await runPoll(node, { items, replies: [refused], staticData });
+
+		expect(later.output).toBeNull();
+		expect(staticData).toEqual(seeded);
+	});
+});
+
+describe('NextcloudFilesTrigger folder picker through listSearch', () => {
+	const emptyListing = '<d:multistatus xmlns:d="DAV:"></d:multistatus>';
+
+	it('offers folders only', async () => {
+		const { result } = await runListSearch(getFolders, {
+			replies: [folderListXml, emptyListing],
+		});
+
+		expect(result.results).toEqual([{ name: '📁 Subfolder', value: '/Subfolder' }]);
+	});
+
+	it('serves the second page from the first listing', async () => {
+		const names = Array.from(
+			{ length: 60 },
+			(_, index) => `page-${String(index).padStart(2, '0')}`,
+		);
+		const listing = `<d:multistatus xmlns:d="DAV:">${names
+			.map(
+				(name) =>
+					`<d:response><d:href>/remote.php/dav/files/admin/${name}/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response>`,
+			)
+			.join('')}</d:multistatus>`;
+
+		const first = await runListSearch(
+			function () {
+				return getFolders.call(this, 'page-');
+			},
+			{ replies: [listing, ...names.map(() => emptyListing)] },
+		);
+		const second = await runListSearch(
+			function () {
+				return getFolders.call(this, 'page-', String(first.result.paginationToken));
+			},
+			{ replies: [] },
+		);
+
+		expect(first.result.results).toHaveLength(50);
+		expect(second.result.results).toHaveLength(10);
+		expect(second.result.results[0].value).toBe('/page-50');
 	});
 });
