@@ -139,16 +139,10 @@ async function createDeckFixture(label: string, cardCount = 1): Promise<DeckFixt
 	}
 	const boardBody = board.body as { id: number; labels?: Array<{ id: number }> };
 	const boardId = boardBody.id;
-	let labelId = boardBody.labels?.[0]?.id;
+	// Deck gives every new board its default labels; the label writes use the first one.
+	const labelId = boardBody.labels?.[0]?.id;
 	if (labelId === undefined) {
-		const label = await raw('POST', `${DECK_API}/boards/${boardId}/labels`, {
-			title: `E2E label ${label}`,
-			color: '31CC7C',
-		});
-		if (label.status !== 200) {
-			throw new Error(`Deck label create failed: ${label.status} ${JSON.stringify(label.body)}`);
-		}
-		labelId = (label.body as { id: number }).id;
+		throw new Error(`Deck board has no default labels: ${JSON.stringify(board.body)}`);
 	}
 
 	const source = await raw('POST', `${DECK_API}/boards/${boardId}/stacks`, {
