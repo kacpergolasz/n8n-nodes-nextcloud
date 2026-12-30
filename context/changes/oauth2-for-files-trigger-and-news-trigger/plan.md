@@ -86,6 +86,8 @@ The selector, the corrected parameter reader, tests (unit and live) and docs.
 
 **Contract**: run the production `poll` and `listSearch` methods (profile Q1). Move the "trigger compatibility" mock to the poll signature.
 
+Existing execute-context mocks without `getInputData` would be read as poll contexts: with only the reader changed, 25 tests fail with `Authentication is required`. Add `getInputData` to those mocks (they stand for execute contexts); do not loosen the run-time check. Files: `nodes/NextcloudDeck/test/{GenericFunctions,deck.client}.test.ts`, `nodes/NextcloudFiles/test/{authWiring,files.client}.test.ts`, `nodes/NextcloudNews/test/{authWiring,itemGetAll,news.client}.test.ts`.
+
 #### 5. Live e2e
 
 **File**: `test/e2e/files-trigger-oauth2.e2e.test.ts`, `test/e2e/news-trigger-oauth2.e2e.test.ts` (new), `test/e2e/oauth2.ts`, `test/e2e/nextcloud.ts`, `test/e2e/action-responses.e2e.test.ts`, `test/e2e/README.md`
