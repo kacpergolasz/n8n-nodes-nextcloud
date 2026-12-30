@@ -141,6 +141,11 @@ replies are recorded from a real Nextcloud, not generated from the code's own ty
   949-line poll test.
 - **Error paths for every operation are out of scope.** Only the existing error-scrubbing
   tests stay. A per-operation 4xx/5xx matrix is a possible follow-up.
+  *Addendum (feature review F1, 2026-12-30):* the Phase 3 and Phase 4 technical reviews added
+  refused-operation cases for Files (`NextcloudFiles.operations.test.ts:1303`) and Calendar
+  (`NextcloudCalendar.operations.test.ts:818`). Each checks that a refused call fails instead
+  of reporting success. They are accepted as built. The same cases for Deck and News, and
+  every app's input guards, stay in #173.
 - **No change to the e2e suite's assertions.** The recording only adds an opt-in mode.
 - **Pin-data factories stay as they are.** They serve the editor pin-data feature, not
   these tests.
