@@ -250,6 +250,9 @@ export type ReorderCardOptions = CardPathOptions & {
 /**
  * Path `stackId` is the destination stack. Deck's REST controller binds
  * `$stackId` from the route, so a body `stackId` is ignored.
+ *
+ * Deck answers with the list of reordered cards (a JSON array); the node
+ * discards that reply, so `parseEmpty` treats any JSON body as success.
  */
 export async function reorderCard(
 	client: DeckClient,

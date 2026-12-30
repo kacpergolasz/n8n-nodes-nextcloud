@@ -1,4 +1,5 @@
-import { deckCardSchema } from '../repositories/DeckCard.repository';
+import type { DeckClient } from '../deck.client';
+import { deckCardSchema, reorderCard } from '../repositories/DeckCard.repository';
 
 const liveCard = {
 	id: 78,
@@ -57,3 +58,29 @@ describe('deckCardSchema', () => {
 		});
 	});
 });
+
+describe('reorderCard', () => {
+	it('puts the destination stack id in the URL path and accepts the reordered card list', async () => {
+		const reply = [
+			{ ...liveCard, id: 78, stackId: 37, order: 0 },
+			{ ...liveCard, id: 79, stackId: 37, order: 1 },
+		];
+		const client = {
+			put: vi.fn(async () => ({ success: true as const, response: reply })),
+		};
+
+		const result = await reorderCard(client as unknown as DeckClient, {
+			boardId: 1,
+			stackId: 37,
+			cardId: 99,
+			order: 0,
+		});
+
+		expect(result).toEqual({ success: true, response: null });
+		expect(client.put).toHaveBeenCalledWith('/boards/1/stacks/37/cards/99/reorder', {
+			order: 0,
+			stackId: 37,
+		});
+	});
+});
+

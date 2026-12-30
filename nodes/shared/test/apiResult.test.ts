@@ -52,13 +52,37 @@ describe('parseEmpty', () => {
 		expect(parseEmpty({ success: true, response })).toEqual({ success: true, response: null });
 	});
 
-	it('rejects a non-empty array body', () => {
-		expect(parseEmpty({ success: true, response: [{ id: 1 }] }).success).toBe(false);
+	it('accepts a non-empty array body (Deck reorder replies with the reordered cards)', () => {
+		expect(
+			parseEmpty({
+				success: true,
+				response: [
+					{ id: 78, title: 'tz4', stackId: 16, order: 0 },
+					{ id: 79, title: 'next', stackId: 16, order: 1 },
+				],
+			}),
+		).toEqual({ success: true, response: null });
 	});
 
-	it('rejects non-empty scalar bodies', () => {
-		const result = parseEmpty({ success: true, response: 'oops' });
+	it.each([
+		['a boolean', true],
+		['a number', 1],
+	])('accepts %s body', (_label, response) => {
+		expect(parseEmpty({ success: true, response })).toEqual({ success: true, response: null });
+	});
+
+	it('rejects a string body with a readable message that does not echo it', () => {
+		const body = '<html>proxy login page secret-token</html>';
+		const result = parseEmpty({ success: true, response: body });
+
 		expect(result.success).toBe(false);
+		if (!result.success) {
+			expect(result.error).toBeInstanceOf(Error);
+			expect(result.error.message).toContain('not JSON');
+			expect(result.error.message).toContain('may have been applied');
+			expect(result.error.message).not.toContain(body);
+			expect(result.error.message).not.toContain('secret-token');
+		}
 	});
 });
 
