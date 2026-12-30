@@ -82,25 +82,25 @@ export interface RawHttpResponse {
 }
 
 /**
- * One authenticated HTTP call that keeps the reply as raw bytes and as text.
- * Used by the reply recorder; unlike `Session.json`, non-2xx replies are returned.
+ * One authenticated HTTP call with explicit headers and a raw string/Buffer body.
+ * Used by the reply recorder for WebDAV, OCS form posts and JSON alike; unlike
+ * `Session.json`, non-2xx replies are returned.
  */
-export async function authenticatedRawRequest(
+export async function authenticatedRawCall(
 	origin: string,
 	authHeader: string,
 	method: string,
 	path: string,
-	body?: unknown,
+	request: { headers?: Record<string, string>; body?: string | Buffer } = {},
 ): Promise<RawHttpResponse> {
 	const headers: Record<string, string> = {
 		Authorization: authHeader,
-		'OCS-APIRequest': 'true',
-		'Content-Type': 'application/json',
+		...(request.headers ?? {}),
 	};
 	const response = await fetch(`${origin}${path}`, {
 		method,
 		headers,
-		body: body === undefined ? undefined : JSON.stringify(body),
+		body: request.body as BodyInit | undefined,
 	});
 	const raw = Buffer.from(await response.arrayBuffer());
 	return {
@@ -111,4 +111,21 @@ export async function authenticatedRawRequest(
 		text: raw.toString('utf8'),
 		headers: response.headers,
 	};
+}
+
+/** JSON convenience wrapper around {@link authenticatedRawCall}. */
+export async function authenticatedRawRequest(
+	origin: string,
+	authHeader: string,
+	method: string,
+	path: string,
+	body?: unknown,
+): Promise<RawHttpResponse> {
+	return await authenticatedRawCall(origin, authHeader, method, path, {
+		headers: {
+			'OCS-APIRequest': 'true',
+			'Content-Type': 'application/json',
+		},
+		...(body === undefined ? {} : { body: JSON.stringify(body) }),
+	});
 }
