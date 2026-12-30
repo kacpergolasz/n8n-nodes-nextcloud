@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { inject } from 'vitest';
 
 import { authenticatedRawRequest } from './http';
+import { compose, occ } from './nextcloud';
 import { ADMIN } from './oauth2';
 
 /**
@@ -69,11 +70,15 @@ async function record(
 	name: string,
 	method: string,
 	path: string,
-	options: { body?: unknown; extension?: 'json' | 'xml' | 'ics' | 'bin' } = {},
+	options: {
+		body?: unknown;
+		extension?: 'json' | 'xml' | 'ics' | 'bin';
+		authHeader?: string;
+	} = {},
 ): Promise<unknown> {
 	const reply = await authenticatedRawRequest(
 		nextcloudUrl,
-		AUTH_HEADER,
+		options.authHeader ?? AUTH_HEADER,
 		method,
 		path,
 		options.body,
@@ -120,16 +125,37 @@ describeRecord('record raw Nextcloud replies', () => {
 	});
 
 	it('records Deck replies', async () => {
-		// Empty boards list: remove anything already present first.
+		// Empty boards list: record as a temporary user that has never used Deck.
+		const emptyUser = `recorder-empty-${Date.now().toString(36)}`;
+		const emptyPassword = 'recorder-empty-password';
+		compose(
+			'exec',
+			'-T',
+			'-e',
+			`OC_PASS=${emptyPassword}`,
+			'-u',
+			'www-data',
+			'nextcloud',
+			'php',
+			'occ',
+			'user:add',
+			'--password-from-env',
+			emptyUser,
+		);
+		const emptyAuth = `Basic ${Buffer.from(`${emptyUser}:${emptyPassword}`).toString('base64')}`;
+		const emptyBoards = await record('deck', 'boards.list.empty', 'GET', `${DECK_API}/boards`, {
+			authHeader: emptyAuth,
+		});
+		if (!Array.isArray(emptyBoards) || emptyBoards.length !== 0) {
+			throw new Error(`New user is not empty in Deck: ${JSON.stringify(emptyBoards)}`);
+		}
+		occ('user:delete', emptyUser);
+
+		// Remove active boards from earlier runs so the list holds only the recorded ones.
 		const existingBoards = await callJson<DeckBoardLike[]>('GET', `${DECK_API}/boards`);
-		for (const board of existingBoards) {
+		for (const board of existingBoards.filter((candidate) => !candidate.deletedAt)) {
 			await callJson('DELETE', `${DECK_API}/boards/${board.id}`);
 		}
-		const afterCleanup = await callJson<DeckBoardLike[]>('GET', `${DECK_API}/boards`);
-		if (afterCleanup.length !== 0) {
-			throw new Error(`Deck is not empty before recording: ${JSON.stringify(afterCleanup)}`);
-		}
-		await record('deck', 'boards.list.empty', 'GET', `${DECK_API}/boards`);
 
 		const boardA = (await record('deck', 'board.create', 'POST', `${DECK_API}/boards`, {
 			body: { title: 'E2E Deck Board A', color: '0082c9' },
