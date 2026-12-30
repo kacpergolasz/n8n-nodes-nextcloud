@@ -21,13 +21,20 @@ replies are recorded from a real Nextcloud, not generated from the code's own ty
   Calendar Delete and Files Delete to `GET` with every test still green: 1 of 16 faults
   in `resources/` and 4 of 12 in `repositories/` were caught.
 - **Some tests check only their own canned reply.** The mock returns X and the test asserts X:
-  - Deck: `DeckBoard.repository.test.ts` createBoard (~:111), `DeckCard.repository.test.ts`
-    getCard (~:210), `DeckStack.repository.test.ts` createStack (~:260).
-  - News: `NewsFolder.repository.test.ts` getFolders/createFolder (:25, :40, :54, :69),
-    `NewsFeed.repository.test.ts` getFeeds (:49), `GenericFunctions.test.ts`
-    loadFolders/loadFeeds (:120, :148), `itemGetAll.test.ts:220`.
-  - Files: `FilesShare.repository.test.ts:85-124`, `FilesFolder.repository.test.ts:88-100`,
+  - Deck: `DeckBoard.repository.test.ts` createBoard (:110-127), `DeckCard.repository.test.ts`
+    getCard (:82-100) and the `reorderCard` stub (:62-80, mocks `undefined`, hiding #118),
+    `DeckStack.repository.test.ts` createStack (:32-53).
+  - News: `NewsFolder.repository.test.ts` getFolders (:25) and createFolder (:54),
+    `NewsFeed.repository.test.ts` getFeeds (:49-64), `GenericFunctions.test.ts`
+    loadFolders/loadFeeds (:119-145, :147-170).
+  - Files: `FilesShare.repository.test.ts` deleteShare (:109-124), and
     `validateSharePassword.test.ts:22-51`, which never checks the validate URL or body.
+  - **Not canned-only (keep):** these cover failure or edge paths that a happy-path
+    operations test does not reach:
+    - NewsFolder :40 (an unknown envelope is rejected) and :69 (an empty create envelope);
+    - FilesShare :85-107 (an OCS failure inside HTTP 200 shows the server message);
+    - FilesFolder :88-101 (a client error passes through);
+    - itemGetAll :220-242 (an empty list gives `{items:[], nextOffset:null}`).
 - **The Files Trigger test never calls `poll()`.** It `vi.mock`s `loadDirectoryListing` and
   `getCredentials` and runs one `runDirectoryPoll` on seeded state
   (`nodes/NextcloudFilesTrigger/test/NextcloudFilesTrigger.poll.test.ts:19-26`). Nothing
@@ -204,7 +211,7 @@ test files. Naming a pattern for it would add a structure the code does not need
     binaryCalls: Array<{ fileName?: string; mimeType?: string; buffer: Buffer }>;
   }>;
   runPoll(node: INodeType, input: HarnessInput): Promise<{ output; requests; staticData }>;
-  runListSearch(fn, input): Promise<{ result; requests }>;
+  runListSearch(fn, input & { currentParams?: Record<string, unknown> }): Promise<{ result; requests }>;
   loadReply(app: 'deck'|'news'|'files'|'calendar', name: string): unknown; // reads test/fixtures/replies
   ```
 
@@ -215,6 +222,26 @@ test files. Naming a pattern for it would add a structure the code does not need
     item 1's parameters differ from item 0's.
   - **Credentials** are basic `{baseUrl:'https://cloud.example.com', username:'admin',
     appPassword:'test-app-password'}`.
+  - **The whole context surface the nodes touch** (verified in plan review F1):
+    - `getInputData` (Files upload also reads `items[i].binary`);
+    - `getNodeParameter`;
+    - `getCredentials`;
+    - `continueOnFail` (default `false`; settable per run for error paths);
+    - `getNode` (every `NodeOperationError`/`NodeApiError`);
+    - `helpers.httpRequestWithAuthentication`, `helpers.prepareBinaryData` and
+      `helpers.getBinaryDataBuffer`.
+
+    `runPoll` adds `getWorkflowStaticData('node')`, `getMode`, a no-op `logger.debug`
+    and `helpers.returnJsonArray`. `runListSearch` adds `getCurrentNodeParameter`
+    (Deck `getStacks` reads `board`, News `getFeeds` reads `folderFilter`).
+  - **The pickers call `getNodeParameter` in the load-options form** `(name, fallback?,
+    options?)`, with no item index. Credentials call it as
+    `getNodeParameter('authentication', 0, 'basicAuth')`, which in that form passes `0` as
+    the fallback. Files `getFolders` also reads `resource`/`operation`. The listSearch fake
+    therefore takes `(name, fallback, options)`. It returns `'basicAuth'` for
+    `authentication` and values from `currentParams` for the rest, and throws for anything
+    else. The rest are the parameters the picker tests set, plus `resource`/`operation` for
+    Files `getFolders`.
 - **Pin the binary download options.** For Files download and News favicon, the tests must
   assert `encoding:'arraybuffer'` and `json:false`. Without them n8n decodes the bytes as
   UTF-8, so these keys are part of the contract.
@@ -290,16 +317,20 @@ that covers the strictness rules (extra request, unconsumed reply, unknown param
   owner, order, duedate}`. Board update = GET, then PUT `{title, color, archived}`.
 - **Outputs.** Assert outputs, including string ids in the delete/move output, and
   `pairedItem` `{item: 0}` / `{item: 1}`, repeated per row for list operations.
-- **Known bugs.** `it.skip` cases with `TODO(#…)` comments for #118 (move with the recorded reorder reply) and #122
-  (empty Get Many for board, stack and card).
+- **Known bugs.** `it.skip` cases with `TODO(#…)` comments for #118 (move with the
+  recorded reorder reply; expect `{id, stackId, order, moved:true}`) and #122 (empty Get
+  Many for board, stack and card). #122 leaves the empty-list output shape to #54, so its
+  skipped cases assert only that the item does not fail. They do not assert the output
+  shape, and the TODO says so.
 
 #### 4. Remove Deck canned-reply tests
 
 **File**: `nodes/NextcloudDeck/test/DeckBoard.repository.test.ts`, `DeckCard.repository.test.ts`, `DeckStack.repository.test.ts`
 
-**Intent**: Delete the createBoard, getCard and createStack cases that assert only their own
-mock. Keep the schema tests and the request-checking tests. The `reorderCard` test that
-mocks `undefined` (hiding #118) is replaced by the operations test.
+**Intent**: Delete the createBoard (:110-127), getCard (:82-100) and createStack (:32-53)
+cases that assert only their own mock. Keep the schema tests and the request-checking
+tests. The `reorderCard` stub (:62-80) mocks `undefined`, which hides #118. Delete it once
+the operations test checks the reorder URL and body.
 
 ### Success Criteria:
 
@@ -342,7 +373,12 @@ canned-reply tests.
 - the 8 item mark actions;
 - the favicon bytes.
 
-The feed comes from the e2e RSS file pattern that `action-responses.e2e.test.ts` already uses.
+The feed comes from the e2e RSS file pattern that `action-responses.e2e.test.ts` already
+uses. Nothing in the stack defines a favicon today, so News may cache none and
+`/favicon/{hash}` may answer 404. Before adding the feed, the recorder writes a small PNG
+into the Nextcloud web root next to the feed. The feed's channel points at it (or at
+`/favicon.ico`). The recorder fails unless the favicon reply is 200 with a non-empty
+`image/*` body.
 
 **Contract**: Same layout and README rule as Phase 1. The favicon is stored as `.bin`.
 
@@ -367,9 +403,11 @@ The feed comes from the e2e RSS file pattern that `action-responses.e2e.test.ts`
 
 **File**: `nodes/NextcloudNews/test/NewsFolder.repository.test.ts`, `NewsFeed.repository.test.ts`, `GenericFunctions.test.ts`, `itemGetAll.test.ts`
 
-**Intent**: Delete the cases listed in *Current State Analysis* that the operations test
-now covers with request checks. Where a case checks a parse failure path that the operations
-test does not cover, keep it and add a request assertion.
+**Intent**: Delete NewsFolder getFolders (:25) and createFolder (:54), NewsFeed getFeeds
+(:49-64), and GenericFunctions loadFolders/loadFeeds (:119-145, :147-170). The News pickers'
+operations tests cover the same functions, which the News Trigger pickers also use. Keep
+NewsFolder :40 and :69 and itemGetAll :220-242. They are failure or edge paths (see
+*Current State Analysis*).
 
 ### Success Criteria:
 
@@ -402,7 +440,10 @@ two-poll trigger scenario. Delete or rewrite the Files canned-reply tests.
 - the PROPFIND multistatus for a folder with files and subfolders, and for an empty folder;
 - the bodies of the PUT, GET (binary), DELETE, MKCOL, COPY and MOVE replies;
 - the OCS share list, create, get, update and delete;
-- the password-policy validate reply (pass and fail), or its 404 when the app is off.
+- the password-policy validate reply (pass and fail), or its 404 when the app is off. The
+  recorder writes which case it saw into the fixture header. `password_policy` ships
+  enabled by default, so expect pass/fail. The fail-open 404 case stays covered by
+  `validateSharePassword.test.ts`.
 
 A file name with `%` gets its own PROPFIND variant for #119.
 
@@ -447,7 +488,9 @@ This proves the snapshot save at `pollDirectory.ts:272`.
 
 **File**: `nodes/NextcloudFiles/test/FilesShare.repository.test.ts`, `FilesFolder.repository.test.ts`, `validateSharePassword.test.ts`
 
-**Intent**: Delete the cases the operations test covers. `validateSharePassword.test.ts`
+**Intent**: Delete FilesShare deleteShare (:109-124). Keep FilesShare :85-107 (OCS failure
+inside HTTP 200) and FilesFolder :88-101 (client error), which are error paths.
+`validateSharePassword.test.ts`
 keeps its fail-open/fail-closed matrix (lesson: *Password-policy validate*), but each case
 now also asserts the validate URL and body.
 
