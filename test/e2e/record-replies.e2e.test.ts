@@ -319,6 +319,24 @@ async function cleanOcsShares(): Promise<void> {
 	}
 }
 
+/** Fails the recording when the server's verdict is not the one the fixture header names. */
+async function recordPasswordValidation(
+	variant: 'pass' | 'fail',
+	password: string,
+	passed: boolean,
+): Promise<void> {
+	const reply = (await record('files', `password.validate.${variant}`, 'POST', OCS_VALIDATE_API, {
+		headers: OCS_JSON_BODY_HEADERS,
+		rawBody: JSON.stringify({ password, context: 'sharing' }),
+		headerNotes: [`validation: ${passed ? 'passed' : 'failed'}`],
+	})) as { ocs: { data: { passed?: boolean } } };
+	if (reply.ocs.data.passed !== passed) {
+		throw new Error(
+			`password.validate.${variant}: expected passed=${passed}, got ${JSON.stringify(reply.ocs.data)}`,
+		);
+	}
+}
+
 async function recordFilesResponses(): Promise<void> {
 	await cleanOcsShares();
 	await cleanFilesRoot();
@@ -447,19 +465,8 @@ async function recordFilesResponses(): Promise<void> {
 		headers: OCS_JSON_HEADERS,
 	});
 
-	await record('files', 'password.validate.pass', 'POST', OCS_VALIDATE_API, {
-		headers: OCS_JSON_BODY_HEADERS,
-		rawBody: JSON.stringify({
-			password: 'Very-Long-Valid-Password-123!@#',
-			context: 'sharing',
-		}),
-		headerNotes: ['validation: passed'],
-	});
-	await record('files', 'password.validate.fail', 'POST', OCS_VALIDATE_API, {
-		headers: OCS_JSON_BODY_HEADERS,
-		rawBody: JSON.stringify({ password: 'short', context: 'sharing' }),
-		headerNotes: ['validation: failed'],
-	});
+	await recordPasswordValidation('pass', 'Very-Long-Valid-Password-123!@#', true);
+	await recordPasswordValidation('fail', 'short', false);
 
 	await callRaw('DELETE', `${OCS_SHARES_API}/${shareOneId}?format=json`, {
 		headers: OCS_JSON_HEADERS,

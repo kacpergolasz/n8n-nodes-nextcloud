@@ -102,44 +102,19 @@ interface OcsEnvelope<T> {
 	};
 }
 
-function asString(value: unknown): string | undefined {
-	if (value === undefined || value === null) return undefined;
-	const text = String(value).trim();
-	return text || undefined;
-}
-
-function asNumber(value: unknown): number | undefined {
-	if (value === undefined || value === null || value === '') return undefined;
-	const parsed = Number(value);
-	return Number.isFinite(parsed) ? parsed : undefined;
-}
-
-function asBoolean(value: unknown): boolean | undefined {
-	if (value === undefined || value === null || value === '') return undefined;
-	if (typeof value === 'boolean') return value;
-	const normalized = String(value).toLowerCase();
-	if (normalized === 'true' || normalized === '1') return true;
-	if (normalized === 'false' || normalized === '0') return false;
-	return undefined;
-}
-
-// Built from the recorded reply fields so a schema that drops or rewrites a field fails.
+// Plain field mapping of the recorded reply. The recorded shares are user shares: their
+// null `url`/`token`/`expiration` and empty `note` are left out of the node's output.
 function expectedShare(raw: RawShare) {
 	return {
-		id: asNumber(raw.id) as number,
-		shareType: asNumber(raw.share_type ?? raw.shareType) as number,
-		shareWith: asString(raw.share_with ?? raw.shareWith),
-		path: (asString(raw.path) ?? asString(raw.file_target)) as string,
-		permissions: asNumber(raw.permissions) ?? 0,
-		url: asString(raw.url),
-		token: asString(raw.token),
-		expiration: asString(raw.expiration ?? raw.expire_date ?? raw.expireDate),
-		note: asString(raw.note),
-		publicUpload: asBoolean(raw.public_upload ?? raw.publicUpload),
-		uidOwner: asString(raw.uid_owner ?? raw.uidOwner),
-		displaynameOwner: asString(raw.displayname_owner ?? raw.displaynameOwner),
-		itemType: asString(raw.item_type ?? raw.itemType),
-		mimetype: asString(raw.mimetype),
+		id: Number(raw.id),
+		shareType: raw.share_type,
+		shareWith: raw.share_with,
+		path: raw.path,
+		permissions: raw.permissions,
+		uidOwner: raw.uid_owner,
+		displaynameOwner: raw.displayname_owner,
+		itemType: raw.item_type,
+		mimetype: raw.mimetype,
 	};
 }
 
@@ -246,9 +221,10 @@ const expectedShareGet = expectedShare(shareGetRaw.ocs.data[0]);
 const expectedSharesList = shareListRaw.ocs.data.map((share) => expectedShare(share));
 const expectedShareUpdate = expectedShare(shareUpdateRaw.ocs.data);
 
-const shareListIds = shareListRaw.ocs.data.map((share) => asNumber(share.id) as number);
+const shareListIds = shareListRaw.ocs.data.map((share) => Number(share.id));
 const shareOneId = shareListIds[0];
 const shareTwoId = shareListIds[1];
+const shareThreeId = shareListIds[2];
 const failReason = String(validateFailRaw.ocs.data.reason ?? '').trim();
 
 function expectedOutput(items: Array<{ json: unknown; pairedItem?: unknown }>) {
@@ -997,11 +973,27 @@ describe('NextcloudFiles operations through execute', () => {
 						},
 					},
 				},
+				{
+					params: {
+						resource: 'share',
+						operation: 'update',
+						shareId: String(shareThreeId),
+						updateFields: { expireDate: '2027-01-31' },
+					},
+				},
 			],
-			replies: [shareGetRaw, validatePassRaw, shareUpdateRaw, shareGetRaw, shareUpdateRaw],
+			replies: [
+				shareGetRaw,
+				validatePassRaw,
+				shareUpdateRaw,
+				shareGetRaw,
+				shareUpdateRaw,
+				shareGetRaw,
+				shareUpdateRaw,
+			],
 		});
 
-		expect(requests).toHaveLength(5);
+		expect(requests).toHaveLength(7);
 		expectRequest(requests[0], {
 			method: 'GET',
 			url: `${OCS_SHARES}/${shareOneId}?format=json`,
@@ -1048,10 +1040,27 @@ describe('NextcloudFiles operations through execute', () => {
 			expireDate: '',
 			publicUpload: 'false',
 		});
+		expectRequest(requests[5], {
+			method: 'GET',
+			url: `${OCS_SHARES}/${shareThreeId}?format=json`,
+			headers: OCS_JSON_HEADERS,
+			json: true,
+			ignoreHttpStatusErrors: true,
+		});
+		expectRequest(requests[6], {
+			method: 'PUT',
+			url: `${OCS_SHARES}/${shareThreeId}?format=json`,
+			headers: OCS_FORM_HEADERS,
+			skipBodyCheck: true,
+			json: true,
+			ignoreHttpStatusErrors: true,
+		});
+		expectFormBody(requests[6], { expireDate: '2027-01-31' });
 		expect(expectedShareGet).toMatchObject({ path: '/report.pdf', shareType: 0 });
 		expect(output[0]).toEqual([
 			{ json: expectedShareUpdate, pairedItem: { item: 0 } },
 			{ json: expectedShareUpdate, pairedItem: { item: 1 } },
+			{ json: expectedShareUpdate, pairedItem: { item: 2 } },
 		]);
 	});
 
@@ -1091,7 +1100,7 @@ describe('NextcloudFiles operations through execute', () => {
 			json: true,
 			ignoreHttpStatusErrors: true,
 		});
-		expect(shareListIds).toEqual([2, 3, 4]);
+		expect(new Set(shareListIds).size).toBe(3);
 		expect(output[0]).toEqual([
 			{ json: { shareId: shareOneId, deleted: true }, pairedItem: { item: 0 } },
 			{ json: { shareId: shareTwoId, deleted: true }, pairedItem: { item: 1 } },
@@ -1165,6 +1174,18 @@ describe('NextcloudFiles picker through listSearch', () => {
 		});
 
 		expect(requests).toHaveLength(2);
+		expectRequest(requests[0], {
+			method: 'PROPFIND',
+			url: FILES_ROOT,
+			headers: PROPFIND_HEADERS,
+			body: PROPFIND_BODY,
+		});
+		expectRequest(requests[1], {
+			method: 'PROPFIND',
+			url: `${FILES_ROOT}/Subfolder`,
+			headers: PROPFIND_HEADERS,
+			body: PROPFIND_BODY,
+		});
 		expect(result).toEqual({
 			results: [{ name: '📁 Subfolder', value: '/Subfolder' }],
 		});
