@@ -50,10 +50,10 @@ Move the reusable iCalendar and CalDAV pieces to `nodes/shared/` with no behavio
 
 **Simplest option without it**: the Calendar node's handlers calling HTTP directly. It loses because it is the layout the suite is migrating away from (roadmap F-04).
 
-| ID | What the finished code must show | Checked by |
-| --- | --- | --- |
-| D1 | No file under `nodes/NextcloudTasks/` imports from `nodes/NextcloudCalendar/`, and nothing under `nodes/shared/` imports from a node folder | Phase 1 and 2 automated: `grep` |
-| D2 | Only `tasks.client.ts` makes HTTP requests; resource handlers call repositories | Review of phases 2 and 3 |
+| ID  | What the finished code must show                                                                                                            | Checked by                      |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| D1  | No file under `nodes/NextcloudTasks/` imports from `nodes/NextcloudCalendar/`, and nothing under `nodes/shared/` imports from a node folder | Phase 1 and 2 automated: `grep` |
+| D2  | Only `tasks.client.ts` makes HTTP requests; resource handlers call repositories                                                             | Review of phases 2 and 3        |
 
 ## Critical Implementation Details
 

@@ -16,15 +16,15 @@ A workflow can pick a task list, then create, get, list, update, complete and de
 
 ## Key Decisions Made
 
-| Decision | Choice | Why |
-| --- | --- | --- |
-| Design pattern | Repository: one module per record type owns the server calls and returns checked results | Same layout as Deck, News and Files |
-| Operations | Task List: Get Many. Task: Create, Get, Get Many, Update, Delete (provisional — PR thread Q1) | Smallest set that automates tasks; matches the Google Tasks shape |
-| Triggers | Not in this change (provisional — PR thread Q2) | The issue names lists and tasks only |
-| Completing a task | Update → Status, no separate operation | One way to change a task |
-| Shared code | Move iCalendar and CalDAV helpers to `nodes/shared/` | Tasks must not import from the Calendar node |
-| Recurring tasks | Status, Due and Start changes are refused | A plain edit would complete the whole series |
-| Get Many output | One item per task, Return All / Limit | The envelope is #54's job |
+| Decision          | Choice                                                                                        | Why                                                               |
+| ----------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Design pattern    | Repository: one module per record type owns the server calls and returns checked results      | Same layout as Deck, News and Files                               |
+| Operations        | Task List: Get Many. Task: Create, Get, Get Many, Update, Delete (provisional — PR thread Q1) | Smallest set that automates tasks; matches the Google Tasks shape |
+| Triggers          | Not in this change (provisional — PR thread Q2)                                               | The issue names lists and tasks only                              |
+| Completing a task | Update → Status, no separate operation                                                        | One way to change a task                                          |
+| Shared code       | Move iCalendar and CalDAV helpers to `nodes/shared/`                                          | Tasks must not import from the Calendar node                      |
+| Recurring tasks   | Status, Due and Start changes are refused                                                     | A plain edit would complete the whole series                      |
+| Get Many output   | One item per task, Return All / Limit                                                         | The envelope is #54's job                                         |
 
 ## Scope
 
@@ -38,11 +38,11 @@ A workflow can pick a task list, then create, get, list, update, complete and de
 
 ## Phases at a Glance
 
-| Phase | What it delivers | Key risk |
-| --- | --- | --- |
-| 1. Shared helpers | Code move, no behaviour change | Conflicts with other open Calendar work |
-| 2. Lists and reads | Node with Get Many and Get | Recording replies needs the agent to dispatch the `E2E` workflow |
-| 3. Writes and docs | Create, Update, Delete, README | `VTODO` status and date rules |
+| Phase              | What it delivers               | Key risk                                                         |
+| ------------------ | ------------------------------ | ---------------------------------------------------------------- |
+| 1. Shared helpers  | Code move, no behaviour change | Conflicts with other open Calendar work                          |
+| 2. Lists and reads | Node with Get Many and Get     | Recording replies needs the agent to dispatch the `E2E` workflow |
+| 3. Writes and docs | Create, Update, Delete, README | `VTODO` status and date rules                                    |
 
 **Prerequisites:** S-01 (done). **Estimated effort:** 3 sessions, one per phase.
 
