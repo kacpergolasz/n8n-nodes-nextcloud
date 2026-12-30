@@ -1,7 +1,7 @@
 ---
 change_id: suite-operation-tests
 title: Test every operation through execute, checking the request sent
-status: impl_reviewed
+status: implemented
 created: 2026-12-23
 updated: 2026-12-30
 archived_at: null
