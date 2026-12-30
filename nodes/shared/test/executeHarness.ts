@@ -330,8 +330,9 @@ export async function runListSearch<Result>(
 
 function fixturePath(app: 'deck' | 'news' | 'files' | 'calendar', name: string): string {
 	const dir = resolve(REPLIES_ROOT, app);
-	if (extname(name)) {
-		return resolve(dir, name);
+	const exact = resolve(dir, name);
+	if (existsSync(exact)) {
+		return exact;
 	}
 	for (const extension of ['json', 'xml', 'ics', 'bin']) {
 		const candidate = resolve(dir, `${name}.${extension}`);

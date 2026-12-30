@@ -621,14 +621,14 @@ a client, only the transport-only keys change, and the tests do not assert them.
 
 #### Automated
 
-- [ ] 1.1 Unit tests pass: `npm test`
-- [ ] 1.2 Lint passes: `npm run lint`
-- [ ] 1.3 Safety lint passes: `npm run lint:safety`
-- [ ] 1.4 D2: Build passes and the harness is absent from `dist/`
-- [ ] 1.5 D3: Harness self-test passes
-- [ ] 1.6 D1: No project-module mocks in the Deck operations test
-- [ ] 1.7 Deck reply fixtures recorded in CI
-- [ ] 1.8 Fault check: each injected Deck fault fails ≥ 1 test
+- [x] 1.1 Unit tests pass: `npm test`
+- [x] 1.2 Lint passes: `npm run lint`
+- [x] 1.3 Safety lint passes: `npm run lint:safety`
+- [x] 1.4 D2: Build passes and the harness is absent from `dist/`
+- [x] 1.5 D3: Harness self-test passes
+- [x] 1.6 D1: No project-module mocks in the Deck operations test
+- [x] 1.7 Deck reply fixtures recorded in CI
+- [x] 1.8 Fault check: each injected Deck fault fails ≥ 1 test
 
 #### Manual
 

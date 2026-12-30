@@ -1,0 +1,5 @@
+# request: PUT /index.php/apps/deck/api/v1.0/boards/2/stacks/6/cards/6/reorder
+# status: 200
+# nextcloud: 35.0.4
+# ---
+[{"id":6,"title":"E2E Deck Card One updated","description":"First recorded card","color":null,"descriptionPrev":"First recorded card","stackId":6,"type":"plain","lastModified":1798635098,"lastEditor":"admin","createdAt":1798635097,"labels":null,"assignedUsers":null,"attachments":[],"attachmentCount":0,"owner":"admin","order":0,"archived":false,"done":null,"duedate":null,"startdate":null,"notified":false,"deletedAt":0,"commentsUnread":0,"commentsCount":0,"dependentCards":null,"relatedStack":null,"relatedBoard":null,"ETag":"4a4f39d0b131f242919c7ac6b938bf49"}]

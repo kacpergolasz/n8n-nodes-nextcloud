@@ -1,0 +1,5 @@
+# request: GET /index.php/apps/deck/api/v1.0/boards/2/stacks
+# status: 200
+# nextcloud: 35.0.4
+# ---
+[]
