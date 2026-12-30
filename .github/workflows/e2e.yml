@@ -46,7 +46,7 @@ jobs:
           fi
 
       - name: Upload reply fixtures
-        if: ${{ always() && inputs.record_replies == 'true' }}
+        if: ${{ always() && (inputs.record_replies == true || inputs.record_replies == 'true') }}
         uses: actions/upload-artifact@v4
         with:
           name: reply-fixtures
