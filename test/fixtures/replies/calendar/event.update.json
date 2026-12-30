@@ -1,0 +1,4 @@
+# request: PUT /remote.php/dav/calendars/admin/personal/n8n-suite-tzid.ics
+# status: 204
+# nextcloud: 35.0.4
+# ---
