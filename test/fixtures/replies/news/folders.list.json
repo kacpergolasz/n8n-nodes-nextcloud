@@ -1,0 +1,5 @@
+# request: GET /index.php/apps/news/api/v1-3/folders
+# status: 200
+# nextcloud: 35.0.4
+# ---
+{"folders":[{"id":1,"name":"E2E News Folder One mya6e5ud","opened":true,"feeds":[]},{"id":2,"name":"E2E News Folder Two mya6e5ud","opened":true,"feeds":[]}]}

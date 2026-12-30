@@ -1,0 +1,5 @@
+# request: POST /index.php/apps/news/api/v1-3/feeds
+# status: 200
+# nextcloud: 35.0.4
+# ---
+{"feeds":[{"id":1,"url":"http:\/\/localhost\/e2e-news-feed-one-mya6e5ud.html","title":"E2E News Feed One mya6e5ud","faviconLink":"http:\/\/localhost\/e2e-news-favicon-one-mya6e5ud.png","added":1798637620,"folderId":1,"unreadCount":null,"ordering":0,"link":"http:\/\/localhost\/","pinned":false,"updateErrorCount":0,"lastUpdateError":"","items":[],"nextUpdateTime":null,"maxUnreadAge":0}],"newestItemId":3}

@@ -1,0 +1,5 @@
+# request: GET /index.php/apps/news/api/v1-3/feeds
+# status: 200
+# nextcloud: 35.0.4
+# ---
+{"starredCount":0,"feeds":[{"id":1,"url":"http:\/\/localhost\/e2e-news-feed-one-mya6e5ud.html","title":"E2E News Feed One mya6e5ud","faviconLink":"http:\/\/localhost\/e2e-news-favicon-one-mya6e5ud.png","added":1798637620,"folderId":1,"unreadCount":3,"ordering":0,"link":"http:\/\/localhost\/","pinned":false,"updateErrorCount":0,"lastUpdateError":null,"items":[],"nextUpdateTime":null,"maxUnreadAge":0},{"id":2,"url":"http:\/\/localhost\/e2e-news-feed-two-mya6e5ud.html","title":"E2E News Feed Two mya6e5ud","faviconLink":"http:\/\/localhost\/e2e-news-favicon-two-mya6e5ud.png","added":1798637620,"folderId":2,"unreadCount":3,"ordering":0,"link":"http:\/\/localhost\/","pinned":false,"updateErrorCount":0,"lastUpdateError":null,"items":[],"nextUpdateTime":null,"maxUnreadAge":0}],"newestItemId":6}
