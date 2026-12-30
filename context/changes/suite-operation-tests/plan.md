@@ -662,10 +662,10 @@ a client, only the transport-only keys change, and the tests do not assert them.
 
 #### Automated
 
-- [x] 4.1 Unit tests pass: `npm test`
-- [x] 4.2 Lint passes: `npm run lint`
-- [x] 4.3 Safety lint passes: `npm run lint:safety`
-- [x] 4.4 Build passes: `npm run build`
-- [x] 4.5 D1: No project-module mocks in the Calendar operations test
-- [x] 4.6 Calendar reply fixtures recorded in CI
-- [x] 4.7 Fault check: each injected Calendar fault fails ≥ 1 test
+- [x] 4.1 Unit tests pass: `npm test` — 7b02bd7
+- [x] 4.2 Lint passes: `npm run lint` — 7b02bd7
+- [x] 4.3 Safety lint passes: `npm run lint:safety` — 7b02bd7
+- [x] 4.4 Build passes: `npm run build` — 7b02bd7
+- [x] 4.5 D1: No project-module mocks in the Calendar operations test — 7b02bd7
+- [x] 4.6 Calendar reply fixtures recorded in CI — 7b02bd7
+- [x] 4.7 Fault check: each injected Calendar fault fails ≥ 1 test — 7b02bd7
