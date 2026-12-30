@@ -1,0 +1,5 @@
+# request: POST /index.php/apps/deck/api/v1.0/boards/2/stacks
+# status: 200
+# nextcloud: 35.0.4
+# ---
+{"id":5,"title":"E2E Deck Stack One","boardId":2,"deletedAt":0,"lastModified":0,"order":0,"isDoneColumn":false,"ETag":"cfcd208495d565ef66e7dff9f98764da"}

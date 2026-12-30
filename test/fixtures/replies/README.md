@@ -15,3 +15,7 @@ RECORD_REPLIES=1 npm run test:e2e -- record-replies
 
 In GitHub Actions, dispatch the `E2E` workflow with `record_replies=true` and download the
 `reply-fixtures` artifact into `test/fixtures/replies/`.
+
+Note: Nextcloud Deck keeps soft-deleted boards in `GET /boards` with a non-zero `deletedAt`.
+`deck/boards.list.empty.json` is the reply after deleting every active board; the node
+filters those rows out and sees an empty active list.

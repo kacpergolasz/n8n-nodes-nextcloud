@@ -2,6 +2,9 @@ import { loadReply, runExecute, runListSearch } from '../../shared/test/executeH
 import { getBoards } from '../listSearch/getBoards';
 import { getStacks } from '../listSearch/getStacks';
 import { NextcloudDeck } from '../NextcloudDeck.node';
+import { deckBoardSchema } from '../repositories/DeckBoard.repository';
+import { deckCardSchema } from '../repositories/DeckCard.repository';
+import { deckStackSchema } from '../repositories/DeckStack.repository';
 
 const API = 'https://cloud.example.com/index.php/apps/deck/api/v1.0';
 const HEADERS = {
@@ -103,14 +106,25 @@ const boardsList = loadReply('deck', 'boards.list') as BoardFixture[];
 const boardsListEmpty = loadReply('deck', 'boards.list.empty') as BoardFixture[];
 const boardCreate = loadReply('deck', 'board.create') as BoardFixture;
 const boardGet = loadReply('deck', 'board.get') as BoardFixture;
-const boardUpdate = loadReply('deck', 'board.update') as BoardFixture;
+const boardUpdateRaw = loadReply('deck', 'board.update') as BoardFixture;
+const boardDelete = loadReply('deck', 'board.delete') as unknown;
 const stacksList = loadReply('deck', 'stacks.list') as StackFixture[];
 const stacksListEmpty = loadReply('deck', 'stacks.list.empty') as StackFixture[];
 const stackCreate = loadReply('deck', 'stack.create') as StackFixture;
 const cardCreate = loadReply('deck', 'card.create') as CardFixture;
 const cardGet = loadReply('deck', 'card.get') as CardFixture;
-const cardUpdate = loadReply('deck', 'card.update') as CardFixture;
+const cardUpdateRaw = loadReply('deck', 'card.update') as CardFixture;
+const cardDelete = loadReply('deck', 'card.delete') as unknown;
 const cardReorder = loadReply('deck', 'card.reorder') as unknown;
+
+const parsedBoardCreate = deckBoardSchema.parse(boardCreate);
+const parsedBoardGet = deckBoardSchema.parse(boardGet);
+const parsedBoardUpdate = deckBoardSchema.parse(boardUpdateRaw);
+const parsedStacks = stacksList.map((stack) => deckStackSchema.parse(stack));
+const parsedStackCreate = deckStackSchema.parse(stackCreate);
+const parsedCardCreate = deckCardSchema.parse(cardCreate);
+const parsedCardGet = deckCardSchema.parse(cardGet);
+const parsedCardUpdate = deckCardSchema.parse(cardUpdateRaw);
 
 const activeBoards = boardsList.filter((board) => !board.deletedAt);
 const boardOne = activeBoards.find((board) => board.id === boardGet.id) ?? activeBoards[0];
@@ -175,8 +189,8 @@ describe('NextcloudDeck operations through execute', () => {
 			body: { title: 'Created Board One', color: '0082c9' },
 		});
 		expect(expectedOutput(output[0])).toEqual([
-			{ json: boardCreate, pairedItem: { item: 0 } },
-			{ json: boardCreate, pairedItem: { item: 1 } },
+			{ json: parsedBoardCreate, pairedItem: { item: 0 } },
+			{ json: parsedBoardCreate, pairedItem: { item: 1 } },
 		]);
 	});
 
@@ -197,8 +211,8 @@ describe('NextcloudDeck operations through execute', () => {
 		expectRequest(requests[0], { method: 'GET', url: `${API}/boards/${boardOne.id}` });
 		expectRequest(requests[1], { method: 'GET', url: `${API}/boards/${boardTwo.id}` });
 		expect(expectedOutput(output[0])).toEqual([
-			{ json: boardGet, pairedItem: { item: 0 } },
-			{ json: boardGet, pairedItem: { item: 1 } },
+			{ json: parsedBoardGet, pairedItem: { item: 0 } },
+			{ json: parsedBoardGet, pairedItem: { item: 1 } },
 		]);
 	});
 
@@ -218,9 +232,10 @@ describe('NextcloudDeck operations through execute', () => {
 		expect(requests).toHaveLength(2);
 		expectRequest(requests[0], { method: 'GET', url: `${API}/boards` });
 		expectRequest(requests[1], { method: 'GET', url: `${API}/boards` });
+		const parsedActiveBoards = activeBoards.map((board) => deckBoardSchema.parse(board));
 		expect(output[0]).toEqual([
-			{ json: activeBoards[0], pairedItem: { item: 0 } },
-			...activeBoards.map((board) => ({ json: board, pairedItem: { item: 1 } })),
+			{ json: parsedActiveBoards[0], pairedItem: { item: 0 } },
+			...parsedActiveBoards.map((board) => ({ json: board, pairedItem: { item: 1 } })),
 		]);
 	});
 
@@ -248,7 +263,7 @@ describe('NextcloudDeck operations through execute', () => {
 					},
 				},
 			],
-			replies: [boardGet, boardUpdate, boardGet, boardUpdate],
+			replies: [boardGet, boardUpdateRaw, boardGet, boardUpdateRaw],
 		});
 
 		expect(requests).toHaveLength(4);
@@ -273,8 +288,8 @@ describe('NextcloudDeck operations through execute', () => {
 			},
 		});
 		expect(expectedOutput(output[0])).toEqual([
-			{ json: boardUpdate, pairedItem: { item: 0 } },
-			{ json: boardUpdate, pairedItem: { item: 1 } },
+			{ json: parsedBoardUpdate, pairedItem: { item: 0 } },
+			{ json: parsedBoardUpdate, pairedItem: { item: 1 } },
 		]);
 	});
 
@@ -288,7 +303,7 @@ describe('NextcloudDeck operations through execute', () => {
 					params: { resource: 'board', operation: 'delete', board: locator(boardTwo.id) },
 				},
 			],
-			replies: [undefined, undefined],
+			replies: [boardDelete, boardDelete],
 		});
 
 		expect(requests).toHaveLength(2);
@@ -343,8 +358,8 @@ describe('NextcloudDeck operations through execute', () => {
 			body: { title: 'Created Stack One', order: 1 },
 		});
 		expect(expectedOutput(output[0])).toEqual([
-			{ json: stackCreate, pairedItem: { item: 0 } },
-			{ json: stackCreate, pairedItem: { item: 1 } },
+			{ json: parsedStackCreate, pairedItem: { item: 0 } },
+			{ json: parsedStackCreate, pairedItem: { item: 1 } },
 		]);
 	});
 
@@ -383,8 +398,8 @@ describe('NextcloudDeck operations through execute', () => {
 			url: `${API}/boards/${boardTwo.id}/stacks`,
 		});
 		expect(output[0]).toEqual([
-			{ json: stacksList[0], pairedItem: { item: 0 } },
-			...stacksList.map((stack) => ({ json: stack, pairedItem: { item: 1 } })),
+			{ json: parsedStacks[0], pairedItem: { item: 0 } },
+			...parsedStacks.map((stack) => ({ json: stack, pairedItem: { item: 1 } })),
 		]);
 	});
 
@@ -444,8 +459,8 @@ describe('NextcloudDeck operations through execute', () => {
 			},
 		});
 		expect(expectedOutput(output[0])).toEqual([
-			{ json: cardCreate, pairedItem: { item: 0 } },
-			{ json: cardCreate, pairedItem: { item: 1 } },
+			{ json: parsedCardCreate, pairedItem: { item: 0 } },
+			{ json: parsedCardCreate, pairedItem: { item: 1 } },
 		]);
 	});
 
@@ -490,8 +505,8 @@ describe('NextcloudDeck operations through execute', () => {
 			url: `${API}/boards/${boardTwo.id}/stacks/${stackIdForCard(cardTwo.id)}/cards/${cardTwo.id}`,
 		});
 		expect(expectedOutput(output[0])).toEqual([
-			{ json: cardGet, pairedItem: { item: 0 } },
-			{ json: cardGet, pairedItem: { item: 1 } },
+			{ json: parsedCardGet, pairedItem: { item: 0 } },
+			{ json: parsedCardGet, pairedItem: { item: 1 } },
 		]);
 	});
 
@@ -530,13 +545,13 @@ describe('NextcloudDeck operations through execute', () => {
 			method: 'GET',
 			url: `${API}/boards/${boardTwo.id}/stacks`,
 		});
-		const stackOneCards = stacksList
+		const parsedStackOneCards = parsedStacks
 			.filter((stack) => stack.id === stackOne.id)
-			.flatMap((stack) => stack.cards ?? []);
-		const allCardsInOrder = stacksList.flatMap((stack) => stack.cards ?? []);
+			.flatMap((stack) => stack.cards);
+		const parsedAllCards = parsedStacks.flatMap((stack) => stack.cards);
 		expect(output[0]).toEqual([
-			...stackOneCards.map((card) => ({ json: card, pairedItem: { item: 0 } })),
-			{ json: allCardsInOrder[0], pairedItem: { item: 1 } },
+			...parsedStackOneCards.map((card) => ({ json: card, pairedItem: { item: 0 } })),
+			{ json: parsedAllCards[0], pairedItem: { item: 1 } },
 		]);
 	});
 
@@ -568,7 +583,7 @@ describe('NextcloudDeck operations through execute', () => {
 					},
 				},
 			],
-			replies: [stacksList, cardGet, cardUpdate, stacksList, cardGet, cardUpdate],
+			replies: [stacksList, cardGet, cardUpdateRaw, stacksList, cardGet, cardUpdateRaw],
 		});
 
 		expect(requests).toHaveLength(6);
@@ -615,8 +630,8 @@ describe('NextcloudDeck operations through execute', () => {
 			},
 		});
 		expect(expectedOutput(output[0])).toEqual([
-			{ json: cardUpdate, pairedItem: { item: 0 } },
-			{ json: cardUpdate, pairedItem: { item: 1 } },
+			{ json: parsedCardUpdate, pairedItem: { item: 0 } },
+			{ json: parsedCardUpdate, pairedItem: { item: 1 } },
 		]);
 	});
 
@@ -640,7 +655,7 @@ describe('NextcloudDeck operations through execute', () => {
 					},
 				},
 			],
-			replies: [stacksList, undefined, stacksList, undefined],
+			replies: [stacksList, cardDelete, stacksList, cardDelete],
 		});
 
 		expect(requests).toHaveLength(4);
