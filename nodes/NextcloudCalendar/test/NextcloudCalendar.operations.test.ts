@@ -23,7 +23,7 @@ const CALENDAR_EVENTS_PROPFIND_BODY = `<?xml version="1.0" encoding="utf-8" ?>
 		<cal:calendar-data />
 	</d:prop>
 </d:propfind>`;
-const CALENDAR_EVENTS_REPORT_BODY = `<?xml version="1.0" encoding="utf-8" ?>
+const calendarReportBody = (start: string, end: string) => `<?xml version="1.0" encoding="utf-8" ?>
 <cal:calendar-query xmlns:d="DAV:" xmlns:cal="urn:ietf:params:xml:ns:caldav">
 	<d:prop>
 		<d:getetag />
@@ -32,7 +32,7 @@ const CALENDAR_EVENTS_REPORT_BODY = `<?xml version="1.0" encoding="utf-8" ?>
 	<cal:filter>
 		<cal:comp-filter name="VCALENDAR">
 			<cal:comp-filter name="VEVENT">
-				<cal:time-range start="19700101T000000Z" end="20310101T000000Z" />
+				<cal:time-range start="${start}" end="${end}" />
 			</cal:comp-filter>
 		</cal:comp-filter>
 	</cal:filter>
@@ -120,9 +120,12 @@ function recordedEventIds(xml: string): string[] {
 	return ids;
 }
 
-function recordedWelcomeDtstamp(xml: string): string {
-	const raw = xml.match(/DTSTAMP:(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z/);
-	if (!raw) throw new Error('Fixture has no DTSTAMP');
+/** The welcome event is listed first and its times are UTC; they change with every recording. */
+function recordedWelcomeTime(xml: string, property: 'DTSTAMP' | 'DTSTART' | 'DTEND'): string {
+	const raw = xml.match(
+		new RegExp(`${property}:(\\d{4})(\\d{2})(\\d{2})T(\\d{2})(\\d{2})(\\d{2})Z`),
+	);
+	if (!raw) throw new Error(`Fixture has no UTC ${property}`);
 	return `${raw[1]}-${raw[2]}-${raw[3]}T${raw[4]}:${raw[5]}:${raw[6]}Z`;
 }
 
@@ -136,23 +139,29 @@ const eventDeleteReply = loadReply('calendar', 'event.delete') as unknown;
 
 const [welcomeId, tzidId] = recordedEventIds(eventsListXml);
 if (!welcomeId || !tzidId) throw new Error('Calendar list fixture must hold two events');
-const welcomeDtstamp = recordedWelcomeDtstamp(eventsListXml);
+const welcomeDtstamp = recordedWelcomeTime(eventsListXml, 'DTSTAMP');
+const welcomeStart = recordedWelcomeTime(eventsListXml, 'DTSTART');
+const welcomeEnd = recordedWelcomeTime(eventsListXml, 'DTEND');
 
-function expectedWelcomeOutput(
-	calendarId: string,
-	itemIndex: number,
-	welcome: string,
-	dtstamp: string,
-) {
+function shiftedIso(iso: string, seconds: number): string {
+	return new Date(Date.parse(iso) + seconds * 1000).toISOString().replace('.000Z', 'Z');
+}
+
+/** `2027-01-06T10:00:00Z` → `20270106T100000Z`, as CalDAV `time-range` wants it. */
+function calDavStamp(iso: string): string {
+	return iso.replace(/[-:]/g, '');
+}
+
+function expectedWelcomeOutput(calendarId: string, itemIndex: number) {
 	return {
 		json: {
-			eventId: welcome,
+			eventId: welcomeId,
 			calendarId,
 			userId: 'admin',
-			webUrl: webUrl(calendarId, welcome),
-			date_start: '2027-01-06T10:00:00Z',
-			date_end: '2027-01-06T11:00:00Z',
-			dtstamp,
+			webUrl: webUrl(calendarId, welcomeId),
+			date_start: welcomeStart,
+			date_end: welcomeEnd,
+			dtstamp: welcomeDtstamp,
 			summary: 'Example event - open me!',
 			description: DESCRIPTION,
 		},
@@ -386,12 +395,67 @@ describe('NextcloudCalendar operations through execute', () => {
 			method: 'REPORT',
 			url: calendarUrl('work'),
 			headers: CALENDAR_DAV_HEADERS,
-			body: CALENDAR_EVENTS_REPORT_BODY,
+			body: calendarReportBody('19700101T000000Z', '20310101T000000Z'),
 		});
 		expect(output[0]).toEqual([
-			expectedWelcomeOutput('personal', 0, welcomeId, welcomeDtstamp),
+			expectedWelcomeOutput('personal', 0),
 			expectedTzidOutput('personal', 0),
 			expectedTzidOutput('work', 1),
+		]);
+	});
+
+	it('event get many keeps only events starting inside After/Before and applies Limit', async () => {
+		const getMany = (calendar: string, filters: Record<string, unknown>) => ({
+			params: {
+				resource: 'event',
+				operation: 'getAll',
+				calendar: locator(calendar),
+				returnAll: true,
+				after: '',
+				before: '',
+				...filters,
+			},
+		});
+		const dayBefore = shiftedIso(welcomeStart, -86_400);
+		const secondAfter = shiftedIso(welcomeStart, 1);
+		const secondBefore = shiftedIso(welcomeStart, -1);
+		const dayAfter = shiftedIso(welcomeStart, 86_400);
+
+		// The fake server ignores time-range, so the node's own DTSTART filter decides the output.
+		const { output, requests } = await runExecute(node, {
+			items: [
+				getMany('personal', { after: welcomeStart, before: welcomeStart }),
+				getMany('work', { after: secondAfter, before: dayAfter }),
+				getMany('team', { after: dayBefore, before: secondBefore }),
+				getMany('family', { returnAll: false, limit: 1 }),
+			],
+			replies: [eventsListXml, eventsListXml, eventsListXml, eventsListXml],
+		});
+
+		const reports: Array<[string, string, string]> = [
+			// The end of time-range is exclusive, so it is one second past Before.
+			['personal', welcomeStart, secondAfter],
+			['work', secondAfter, shiftedIso(dayAfter, 1)],
+			['team', dayBefore, welcomeStart],
+		];
+		expect(requests).toHaveLength(4);
+		reports.forEach(([calendar, start, end], index) => {
+			expectRequest(requests[index], {
+				method: 'REPORT',
+				url: calendarUrl(calendar),
+				headers: CALENDAR_DAV_HEADERS,
+				body: calendarReportBody(calDavStamp(start), calDavStamp(end)),
+			});
+		});
+		expectRequest(requests[3], {
+			method: 'PROPFIND',
+			url: calendarUrl('family'),
+			headers: CALENDAR_DAV_HEADERS,
+			body: CALENDAR_EVENTS_PROPFIND_BODY,
+		});
+		expect(output[0]).toEqual([
+			expectedWelcomeOutput('personal', 0),
+			expectedWelcomeOutput('family', 3),
 		]);
 	});
 
