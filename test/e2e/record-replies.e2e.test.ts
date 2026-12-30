@@ -205,6 +205,75 @@ function ownerUid(card: DeckCardLike): string {
 	return '';
 }
 
+const CALENDAR_ROOT = `/remote.php/dav/calendars/${ADMIN.user}`;
+const CALENDAR_HOME = `${CALENDAR_ROOT}/`;
+const CALENDAR_PERSONAL = `${CALENDAR_ROOT}/personal/`;
+const CALENDAR_EVENT_ID = 'n8n-suite-tzid';
+const CALENDAR_EVENT_PATH = `${CALENDAR_PERSONAL}${CALENDAR_EVENT_ID}.ics`;
+const CALENDAR_DAV_HEADERS = {
+	Depth: '1',
+	'Content-Type': 'application/xml; charset=utf-8',
+	Accept: 'application/xml',
+};
+const CALENDAR_PROPFIND_BODY = `<?xml version="1.0" encoding="utf-8" ?>
+<d:propfind xmlns:d="DAV:">
+	<d:prop>
+		<d:displayname />
+	</d:prop>
+</d:propfind>`;
+const CALENDAR_EVENTS_PROPFIND_BODY = `<?xml version="1.0" encoding="utf-8" ?>
+<d:propfind xmlns:d="DAV:" xmlns:cal="urn:ietf:params:xml:ns:caldav">
+	<d:prop>
+		<d:getetag />
+		<cal:calendar-data />
+	</d:prop>
+</d:propfind>`;
+const CALENDAR_EVENTS_REPORT_BODY = `<?xml version="1.0" encoding="utf-8" ?>
+<cal:calendar-query xmlns:d="DAV:" xmlns:cal="urn:ietf:params:xml:ns:caldav">
+	<d:prop>
+		<d:getetag />
+		<cal:calendar-data />
+	</d:prop>
+	<cal:filter>
+		<cal:comp-filter name="VCALENDAR">
+			<cal:comp-filter name="VEVENT">
+				<cal:time-range start="20300701T000000Z" end="20300801T000000Z" />
+			</cal:comp-filter>
+		</cal:comp-filter>
+	</cal:filter>
+</cal:calendar-query>`;
+// A non-UTC TZID with its VTIMEZONE block: #121 needs this as its real input.
+const CALENDAR_TZID_ICS = [
+	'BEGIN:VCALENDAR',
+	'VERSION:2.0',
+	'PRODID:-//Nextcloud//Calendar//EN',
+	'BEGIN:VTIMEZONE',
+	'TZID:Europe/Warsaw',
+	'BEGIN:DAYLIGHT',
+	'TZOFFSETFROM:+0100',
+	'TZOFFSETTO:+0200',
+	'TZNAME:CEST',
+	'DTSTART:19700329T020000',
+	'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU',
+	'END:DAYLIGHT',
+	'BEGIN:STANDARD',
+	'TZOFFSETFROM:+0200',
+	'TZOFFSETTO:+0100',
+	'TZNAME:CET',
+	'DTSTART:19701025T030000',
+	'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU',
+	'END:STANDARD',
+	'END:VTIMEZONE',
+	'BEGIN:VEVENT',
+	`UID:${CALENDAR_EVENT_ID}@example.com`,
+	'DTSTAMP:20300701T120000Z',
+	'DTSTART;TZID=Europe/Warsaw:20300715T100000',
+	'DTEND;TZID=Europe/Warsaw:20300715T110000',
+	'SUMMARY:E2E TZID event',
+	'END:VEVENT',
+	'END:VCALENDAR',
+].join('\r\n');
+
 const FILES_PROPFIND_BODY = `<?xml version="1.0" encoding="utf-8" ?>
 <d:propfind xmlns:d="DAV:">
 	<d:prop>
@@ -490,6 +559,64 @@ async function recordFilesResponses(): Promise<void> {
 	});
 }
 
+async function recordCalendarResponses(): Promise<void> {
+	ensureApp('calendar');
+	// Start from only the seeded welcome event: remove earlier recording leftovers and test events.
+	const listing = await callRaw('PROPFIND', CALENDAR_PERSONAL, {
+		headers: CALENDAR_DAV_HEADERS,
+		body: CALENDAR_EVENTS_PROPFIND_BODY,
+	});
+	if (listing.status !== 207) {
+		throw new Error(`Calendar PROPFIND -> ${listing.status}: ${listing.text.slice(0, 300)}`);
+	}
+	const welcomeHrefs = propfindHrefs(listing.text).filter((href) => href.endsWith('.ics'));
+	const welcomeEvents = welcomeHrefs.filter(
+		(href) => !href.includes(`/${CALENDAR_EVENT_ID}.ics`) && !href.includes('/e2e-'),
+	);
+	for (const href of welcomeHrefs) {
+		if (welcomeEvents.includes(href)) continue;
+		const removed = await callRaw('DELETE', href, { headers: {} });
+		if (removed.status >= 300 && removed.status !== 404) {
+			throw new Error(`Removing event ${href} -> ${removed.status}: ${removed.text.slice(0, 300)}`);
+		}
+	}
+
+	await record('calendar', 'calendars.list', 'PROPFIND', CALENDAR_HOME, {
+		headers: CALENDAR_DAV_HEADERS,
+		rawBody: CALENDAR_PROPFIND_BODY,
+		extension: 'xml',
+	});
+
+	await record('calendar', 'event.create', 'PUT', CALENDAR_EVENT_PATH, {
+		headers: { 'Content-Type': 'text/calendar; charset=utf-8' },
+		rawBody: CALENDAR_TZID_ICS,
+	});
+	await record('calendar', 'event.get', 'GET', CALENDAR_EVENT_PATH, {
+		headers: { Accept: 'text/calendar' },
+		extension: 'ics',
+	});
+	await record('calendar', 'events.list', 'PROPFIND', CALENDAR_PERSONAL, {
+		headers: CALENDAR_DAV_HEADERS,
+		rawBody: CALENDAR_EVENTS_PROPFIND_BODY,
+		extension: 'xml',
+	});
+	await record('calendar', 'events.report', 'REPORT', CALENDAR_PERSONAL, {
+		headers: CALENDAR_DAV_HEADERS,
+		rawBody: CALENDAR_EVENTS_REPORT_BODY,
+		extension: 'xml',
+		headerNotes: ['time-range: 20300701T000000Z..20300801T000000Z'],
+	});
+	const updatedIcs = CALENDAR_TZID_ICS.replace(
+		'SUMMARY:E2E TZID event',
+		'SUMMARY:E2E TZID event updated',
+	);
+	await record('calendar', 'event.update', 'PUT', CALENDAR_EVENT_PATH, {
+		headers: { 'Content-Type': 'text/calendar; charset=utf-8' },
+		rawBody: updatedIcs,
+	});
+	await record('calendar', 'event.delete', 'DELETE', CALENDAR_EVENT_PATH, { headers: {} });
+}
+
 describeRecord('record raw Nextcloud replies', () => {
 	beforeAll(async () => {
 		nextcloudVersion = await fetchNextcloudVersion();
@@ -760,5 +887,9 @@ describeRecord('record raw Nextcloud replies', () => {
 
 	it('records Files replies', async () => {
 		await recordFilesResponses();
+	});
+
+	it('records Calendar replies', async () => {
+		await recordCalendarResponses();
 	});
 });
