@@ -4,9 +4,6 @@ import { loadReply, runExecute, runListSearch } from '../../shared/test/executeH
 import { getFeeds } from '../listSearch/getFeeds';
 import { getFolders } from '../listSearch/getFolders';
 import { NextcloudNews } from '../NextcloudNews.node';
-import { newsFeedSchema } from '../repositories/NewsFeed.repository';
-import { newsFolderSchema } from '../repositories/NewsFolder.repository';
-import { newsItemSchema } from '../repositories/NewsItem.repository';
 
 const API = 'https://cloud.example.com/index.php/apps/news/api/v1-3';
 const JSON_HEADERS = {
@@ -108,21 +105,29 @@ const itemsReplies = {
 	unstar: loadReply('news', 'items.unstar') as unknown,
 };
 
-const folderCreate = newsFolderSchema.parse(folderCreateRaw.folders[0]);
-const foldersList = foldersListRaw.folders.map((folder) => newsFolderSchema.parse(folder));
+// Expected entities come from the recorded replies, not from the production schemas, so a
+// schema that drops or rewrites a field fails. Only the keys named here are not output.
+function without<T extends object>(row: T, ...keys: string[]): T {
+	return Object.fromEntries(Object.entries(row).filter(([key]) => !keys.includes(key))) as T;
+}
+const expectedFolder = (row: FolderFixture) => without(row, 'opened', 'feeds');
+const expectedFeed = (row: FeedFixture) => without(row, 'items', 'maxUnreadAge');
+
+const folderCreate = expectedFolder(folderCreateRaw.folders[0]);
+const foldersList = foldersListRaw.folders.map(expectedFolder);
 const folderOne = foldersList.find((folder) => folder.id === folderCreate.id) ?? foldersList[0];
 const folderTwo = foldersList.find((folder) => folder.id !== folderOne.id) ?? foldersList[1];
 
-const feedCreate = newsFeedSchema.parse(feedCreateRaw.feeds[0]);
-const feedsList = feedsListRaw.feeds.map((feed) => newsFeedSchema.parse(feed));
+const feedCreate = expectedFeed(feedCreateRaw.feeds[0]);
+const feedsList = feedsListRaw.feeds.map(expectedFeed);
 const feedOne = feedsList.find((feed) => feed.id === feedCreate.id) ?? feedsList[0];
 const feedTwo = feedsList.find((feed) => feed.id !== feedOne.id) ?? feedsList[1];
 
-const parsedItemsFull = itemsFullRaw.items.map((item) => newsItemSchema.parse(item));
-const parsedItemsShort = itemsShortRaw.items.map((item) => newsItemSchema.parse(item));
-const itemOne = parsedItemsFull[0];
-const itemTwo = parsedItemsFull[1];
-const itemThree = parsedItemsFull[2] ?? itemTwo;
+const itemsFull = itemsFullRaw.items;
+const itemsShort = itemsShortRaw.items;
+const itemOne = itemsFull[0];
+const itemTwo = itemsFull[1];
+const itemThree = itemsFull[2] ?? itemTwo;
 
 function expectedOutput(items: Array<{ json: unknown; pairedItem?: unknown }>) {
 	return items.map((item) => ({ json: item.json, pairedItem: item.pairedItem }));
@@ -307,18 +312,18 @@ describe('NextcloudNews operations through execute', () => {
 					params: {
 						resource: 'feed',
 						operation: 'getAll',
-						returnAll: true,
-						limit: 1,
-						folderFilter: emptyLocator(),
+						returnAll: false,
+						limit: 5,
+						folderFilter: locator(folderOne.id),
 					},
 				},
 				{
 					params: {
 						resource: 'feed',
 						operation: 'getAll',
-						returnAll: false,
-						limit: 5,
-						folderFilter: locator(folderOne.id),
+						returnAll: true,
+						limit: 1,
+						folderFilter: emptyLocator(),
 					},
 				},
 				{
@@ -350,8 +355,8 @@ describe('NextcloudNews operations through execute', () => {
 		const folderOneFeeds = feedsList.filter((feed) => feed.folderId === folderOne.id);
 		const folderTwoFeeds = feedsList.filter((feed) => feed.folderId === folderTwo.id);
 		expect(output[0]).toEqual([
-			...feedsList.map((feed) => ({ json: feed, pairedItem: { item: 0 } })),
-			...folderOneFeeds.map((feed) => ({ json: feed, pairedItem: { item: 1 } })),
+			...folderOneFeeds.map((feed) => ({ json: feed, pairedItem: { item: 0 } })),
+			...feedsList.map((feed) => ({ json: feed, pairedItem: { item: 1 } })),
 			...folderTwoFeeds.map((feed) => ({ json: feed, pairedItem: { item: 2 } })),
 			...feedsList.slice(0, 1).map((feed) => ({ json: feed, pairedItem: { item: 3 } })),
 		]);
@@ -672,21 +677,21 @@ describe('NextcloudNews operations through execute', () => {
 		expect(output[0]).toEqual([
 			{
 				json: {
-					items: parsedItemsFull,
-					nextOffset: Math.min(...parsedItemsFull.map((item) => item.id)),
+					items: itemsFull,
+					nextOffset: Math.min(...itemsFull.map((item) => item.id)),
 				},
 				pairedItem: { item: 0 },
 			},
 			{
-				json: { items: parsedItemsShort, nextOffset: null },
+				json: { items: itemsShort, nextOffset: null },
 				pairedItem: { item: 1 },
 			},
 			{
-				json: { items: parsedItemsShort, nextOffset: null },
+				json: { items: itemsShort, nextOffset: null },
 				pairedItem: { item: 2 },
 			},
 			{
-				json: { items: parsedItemsShort, nextOffset: null },
+				json: { items: itemsShort, nextOffset: null },
 				pairedItem: { item: 3 },
 			},
 		]);
@@ -796,7 +801,7 @@ describe('NextcloudNews operations through execute', () => {
 		});
 
 		expect(output[0][0].json.nextOffset).toBe(
-			Math.max(...parsedItemsFull.map((item) => item.id)),
+			Math.max(...itemsFull.map((item) => item.id)),
 		);
 	});
 });
