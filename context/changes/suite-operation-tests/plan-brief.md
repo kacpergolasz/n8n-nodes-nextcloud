@@ -98,6 +98,8 @@ and the files come back as the `reply-fixtures` artifact.
 - **Recording happens in CI.** `workflow_dispatch` on a branch runs that branch's workflow
   file. If the new input is rejected before it reaches `main`, the fallback is a
   `record-replies` PR label checked by the same job.
+- **#122 has no output shape yet.** The empty-list shape is decided in #54, so its skipped
+  Deck cases only assert "does not fail".
 - **Skipped tests do not announce a fix.** When a bug is fixed, its `it.skip` keeps
   skipping until someone removes it. The TODO tag and the comment on the issue are the reminder.
 - **The fault lists are hand-picked.** Like the audit's, they show the pattern but do not
