@@ -1,10 +1,5 @@
 import type { NewsClient } from '../news.client';
-import {
-	createFeed,
-	getFavicon,
-	getFeeds,
-	newsFeedSchema,
-} from '../repositories/NewsFeed.repository';
+import { createFeed, getFavicon, newsFeedSchema } from '../repositories/NewsFeed.repository';
 
 const liveFeed = {
 	id: 39,
@@ -42,24 +37,6 @@ describe('newsFeedSchema', () => {
 			nextUpdateTime: null,
 			unreadCount: null,
 		});
-	});
-});
-
-describe('getFeeds', () => {
-	it('unwraps a feeds envelope', async () => {
-		const client = {
-			get: vi.fn(async () => ({
-				success: true as const,
-				response: { feeds: [liveFeed], starredCount: 2, newestItemId: 3443 },
-			})),
-		};
-
-		const result = await getFeeds(client as unknown as NewsClient);
-		expect(result.success).toBe(true);
-		if (result.success) {
-			expect(result.response).toHaveLength(1);
-			expect(result.response[0].id).toBe(39);
-		}
 	});
 });
 

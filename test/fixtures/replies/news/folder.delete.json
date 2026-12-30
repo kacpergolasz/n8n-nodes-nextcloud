@@ -1,0 +1,5 @@
+# request: DELETE /index.php/apps/news/api/v1-3/folders/2
+# status: 200
+# nextcloud: 35.0.4
+# ---
+[]

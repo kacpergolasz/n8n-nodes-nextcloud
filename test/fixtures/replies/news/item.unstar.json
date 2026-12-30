@@ -1,0 +1,5 @@
+# request: POST /index.php/apps/news/api/v1-3/items/3/unstar
+# status: 200
+# nextcloud: 35.0.4
+# ---
+[]
