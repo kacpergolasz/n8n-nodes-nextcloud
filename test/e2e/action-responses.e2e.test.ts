@@ -14,19 +14,25 @@ import {
 	runWorkflow,
 	setupOAuth2Suite,
 } from './oauth2';
+import { parseEmpty } from '../../nodes/shared/apiResult';
 
 /**
  * Live check of News and Files actions whose success reply carries no entity
- * (`[]`, `null`, `{}` or an OCS envelope with `data: []`).
+ * (`[]`, `null`, `{}` or an OCS envelope with `data: []`), and of the Deck
+ * writes whose reply the node discards (card reorder answers with the list of
+ * reordered cards; the other card/stack/board writes answer with objects).
  *
  * Part 1 records what Nextcloud really answers for each action, straight over
- * HTTP. Part 2 runs the same actions through the built nodes in n8n and expects
- * every one to succeed. Set E2E_EVIDENCE=<file> to save the raw replies as JSON.
+ * HTTP, and checks every reply with the production `parseEmpty`. Part 2 runs
+ * the same actions (plus Deck Card → Move) through the built nodes in n8n and
+ * expects every one to succeed. Set E2E_EVIDENCE=<file> to save the raw replies
+ * as JSON.
  */
 const { n8nUrl, nextcloudUrl } = inject('e2e');
 const runId = Date.now().toString(36);
 
 const NEWS_API = '/index.php/apps/news/api/v1-3';
+const DECK_API = '/index.php/apps/deck/api/v1.0';
 const OCS_SHARES = '/ocs/v2.php/apps/files_sharing/api/v1/shares';
 // .html: Nextcloud's rewrite rules route unknown extensions such as .xml to index.php (404).
 const FEED_FILE = `e2e-feed-${runId}.html`;
@@ -114,7 +120,92 @@ async function createShareFixture(label: string): Promise<{ path: string; shareI
 	return { path, shareId };
 }
 
-describe('News and Files actions with entity-less replies (live n8n + Nextcloud)', () => {
+type DeckFixture = {
+	boardId: number;
+	labelId: number;
+	sourceStackId: number;
+	destStackId: number;
+	cardId: number;
+};
+
+/** Board with its default labels, two stacks and `cardCount` cards over raw REST. */
+async function createDeckFixture(label: string, cardCount = 1): Promise<DeckFixture> {
+	const board = await raw('POST', `${DECK_API}/boards`, {
+		title: `E2E Deck ${label} ${runId}`,
+		color: '0082c9',
+	});
+	if (board.status !== 200) {
+		throw new Error(`Deck board create failed: ${board.status} ${JSON.stringify(board.body)}`);
+	}
+	const boardBody = board.body as { id: number; labels?: Array<{ id: number }> };
+	const boardId = boardBody.id;
+	let labelId = boardBody.labels?.[0]?.id;
+	if (labelId === undefined) {
+		const label = await raw('POST', `${DECK_API}/boards/${boardId}/labels`, {
+			title: `E2E label ${label}`,
+			color: '31CC7C',
+		});
+		if (label.status !== 200) {
+			throw new Error(`Deck label create failed: ${label.status} ${JSON.stringify(label.body)}`);
+		}
+		labelId = (label.body as { id: number }).id;
+	}
+
+	const source = await raw('POST', `${DECK_API}/boards/${boardId}/stacks`, {
+		title: `E2E source ${label}`,
+		order: 0,
+	});
+	const dest = await raw('POST', `${DECK_API}/boards/${boardId}/stacks`, {
+		title: `E2E dest ${label}`,
+		order: 1,
+	});
+	if (source.status !== 200 || dest.status !== 200) {
+		throw new Error(
+			`Deck stack create failed: ${source.status}/${dest.status} ` +
+				JSON.stringify([source.body, dest.body]),
+		);
+	}
+	const sourceStackId = (source.body as { id: number }).id;
+	const destStackId = (dest.body as { id: number }).id;
+
+	const card = await raw('POST', `${DECK_API}/boards/${boardId}/stacks/${sourceStackId}/cards`, {
+		title: `E2E card ${label} ${runId}`,
+		type: 'plain',
+		order: 0,
+	});
+	if (card.status !== 200) {
+		throw new Error(`Deck card create failed: ${card.status} ${JSON.stringify(card.body)}`);
+	}
+	const cardId = (card.body as { id: number }).id;
+
+	for (let index = 1; index < cardCount; index++) {
+		const extra = await raw('POST', `${DECK_API}/boards/${boardId}/stacks/${destStackId}/cards`, {
+			title: `E2E card ${label} ${index} ${runId}`,
+			type: 'plain',
+			order: index - 1,
+		});
+		if (extra.status !== 200) {
+			throw new Error(`Deck card create failed: ${extra.status} ${JSON.stringify(extra.body)}`);
+		}
+	}
+
+	return { boardId, labelId, sourceStackId, destStackId, cardId };
+}
+
+/**
+ * Feed a recorded body to `parseEmpty` the way the production clients and
+ * repositories do: an empty body becomes `undefined`, and the Files share
+ * delete passes the OCS `data` rather than the whole envelope.
+ */
+function bodyForParseEmpty(action: string, reply: RawReply): unknown {
+	const body = reply.body === '' ? undefined : reply.body;
+	if (action === 'share delete') {
+		return (body as { ocs?: { data?: unknown } } | undefined)?.ocs?.data;
+	}
+	return body;
+}
+
+describe('News, Files and Deck body-discarding actions (live n8n + Nextcloud)', () => {
 	let suite: OAuth2Suite;
 
 	beforeAll(async () => {
@@ -123,10 +214,13 @@ describe('News and Files actions with entity-less replies (live n8n + Nextcloud)
 
 	describe('what Nextcloud answers on success (raw HTTP)', () => {
 		const replies: Record<string, RawReply> = {};
+		const createdDeckBoards: number[] = [];
 
 		beforeAll(async () => {
 			const news = await createNewsFixture('raw');
 			const share = await createShareFixture('raw');
+			const deck = await createDeckFixture('raw', 2);
+			createdDeckBoards.push(deck.boardId);
 			const [first, second, third] = news.itemIds;
 
 			replies['folder rename'] = await raw('PUT', `${NEWS_API}/folders/${news.folderId}`, {
@@ -151,8 +245,51 @@ describe('News and Files actions with entity-less replies (live n8n + Nextcloud)
 			await raw('DELETE', `${NEWS_API}/folders/${news.otherFolderId}`);
 			replies['share delete'] = await raw('DELETE', `${OCS_SHARES}/${share.shareId}?format=json`);
 
+			const deckCard = `${DECK_API}/boards/${deck.boardId}/stacks/${deck.destStackId}/cards/${deck.cardId}`;
+			replies['deck card reorder'] = await raw('PUT', `${deckCard}/reorder`, {
+				order: 0,
+				stackId: deck.destStackId,
+			});
+			replies['deck card archive'] = await raw('PUT', `${deckCard}/archive`);
+			replies['deck card unarchive'] = await raw('PUT', `${deckCard}/unarchive`);
+			replies['deck card assign label'] = await raw('PUT', `${deckCard}/assignLabel`, {
+				labelId: deck.labelId,
+			});
+			replies['deck card remove label'] = await raw('PUT', `${deckCard}/removeLabel`, {
+				labelId: deck.labelId,
+			});
+			replies['deck card assign user'] = await raw('PUT', `${deckCard}/assignUser`, {
+				userId: ADMIN.user,
+			});
+			replies['deck card unassign user'] = await raw('PUT', `${deckCard}/unassignUser`, {
+				userId: ADMIN.user,
+			});
+			replies['deck card delete'] = await raw('DELETE', deckCard);
+			replies['deck stack delete'] = await raw(
+				'DELETE',
+				`${DECK_API}/boards/${deck.boardId}/stacks/${deck.sourceStackId}`,
+			);
+			replies['deck board clone'] = await raw(
+				'POST',
+				`${DECK_API}/boards/${deck.boardId}/clone`,
+				{},
+			);
+			const clonedId = (replies['deck board clone'].body as { id?: number } | null)?.id;
+			if (typeof clonedId === 'number') createdDeckBoards.push(clonedId);
+			replies['deck board delete'] = await raw('DELETE', `${DECK_API}/boards/${deck.boardId}`);
+			replies['deck board undo delete'] = await raw(
+				'POST',
+				`${DECK_API}/boards/${deck.boardId}/undo_delete`,
+			);
+
 			if (process.env.E2E_EVIDENCE) {
 				writeFileSync(process.env.E2E_EVIDENCE, JSON.stringify(replies, null, 2));
+			}
+		});
+
+		afterAll(async () => {
+			for (const boardId of createdDeckBoards) {
+				await raw('DELETE', `${DECK_API}/boards/${boardId}`);
 			}
 		});
 
@@ -167,18 +304,36 @@ describe('News and Files actions with entity-less replies (live n8n + Nextcloud)
 		it('should record the reply bodies', () => {
 			const bodies = Object.fromEntries(Object.entries(replies).map(([k, r]) => [k, r.body]));
 			console.log('Nextcloud action replies:', JSON.stringify(bodies, null, 2));
-			expect(Object.keys(bodies)).toHaveLength(10);
+			expect(Object.keys(bodies)).toHaveLength(22);
+		});
+
+		it('should acknowledge every recorded reply with parseEmpty', () => {
+			for (const [action, reply] of Object.entries(replies)) {
+				const result = parseEmpty({
+					success: true,
+					response: bodyForParseEmpty(action, reply),
+				});
+				expect(result.success, action).toBe(true);
+			}
+		});
+
+		it('should record the Deck reorder reply as a non-empty list of cards', () => {
+			const body = replies['deck card reorder'].body;
+			expect(Array.isArray(body)).toBe(true);
+			expect((body as unknown[]).length).toBeGreaterThan(0);
 		});
 	});
 
 	describe('the same actions through the n8n nodes (Basic Auth)', () => {
 		let result: RunResult;
 		let share: { path: string; shareId: number };
+		let deck: DeckFixture;
 		const renamedFolder = `E2E node renamed ${runId}`;
 
 		beforeAll(async () => {
 			const news = await createNewsFixture('node');
 			share = await createShareFixture('node');
+			deck = await createDeckFixture('node');
 			const [first, second, third] = news.itemIds;
 			const NEWS = 'CUSTOM.nextcloudNews';
 			const step = (
@@ -296,9 +451,26 @@ describe('News and Files actions with entity-less replies (live n8n + Nextcloud)
 					},
 					9,
 				),
+				step(
+					'Card move',
+					'CUSTOM.nextcloudDeck',
+					{
+						resource: 'card',
+						operation: 'move',
+						board: locator(String(deck.boardId)),
+						cardId: String(deck.cardId),
+						toStack: locator(String(deck.destStackId)),
+						order: 0,
+					},
+					10,
+				),
 			]);
 			result = await runWorkflow(suite, n8nUrl, workflow, path);
 			await raw('DELETE', `${NEWS_API}/folders/${news.folderId}`);
+		});
+
+		afterAll(async () => {
+			await raw('DELETE', `${DECK_API}/boards/${deck.boardId}`);
 		});
 
 		it.each([
@@ -312,6 +484,7 @@ describe('News and Files actions with entity-less replies (live n8n + Nextcloud)
 			'Feed delete',
 			'Folder delete',
 			'Share delete',
+			'Card move',
 		])('should succeed on %s', (node) => {
 			const [item] = result.out[node] ?? [];
 			expect(item, `${node} produced no output`).toBeDefined();
@@ -321,6 +494,24 @@ describe('News and Files actions with entity-less replies (live n8n + Nextcloud)
 		it('should have deleted the share on the server', async () => {
 			const reply = await raw('GET', `${OCS_SHARES}/${share.shareId}?format=json`);
 			expect(reply.status).toBe(404);
+		});
+
+		it('should report Card move as moved', () => {
+			expect(result.out['Card move']?.[0]).toMatchObject({
+				id: String(deck.cardId),
+				stackId: String(deck.destStackId),
+				order: 0,
+				moved: true,
+			});
+		});
+
+		it('should have moved the card on the server', async () => {
+			const reply = await raw(
+				'GET',
+				`${DECK_API}/boards/${deck.boardId}/stacks/${deck.destStackId}/cards/${deck.cardId}`,
+			);
+			expect(reply.status).toBe(200);
+			expect((reply.body as { stackId: number }).stackId).toBe(deck.destStackId);
 		});
 	});
 });
