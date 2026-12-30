@@ -37,14 +37,13 @@ built, over two input items, against replies recorded from a real Nextcloud.
 
 **Complexity: MEDIUM.** The change is test-only and follows one pattern, but the surface is
 large: 5 nodes, about 50 operations, 4 transport shapes. It also overlaps 5 known bugs and a
-pending Calendar refactor. 8 decisions were examined; Q1 is answered and Q2 stays open
-for Kacper. The plan was re-run on 2026-12-30, rebased on `main` @ 268efb9.
+pending Calendar refactor. 8 decisions were examined; Q1 and Q2 are answered by Kacper. The plan was re-run on 2026-12-30, rebased on `main` @ 268efb9.
 
 | Decision | Choice | Why (1 sentence) | Source |
 |---|---|---|---|
 | Design pattern | `none`: tests plus one shared fake n8n context; production code is untouched | The client/repository layers being tested already exist. A pattern for test setup would only add structure. Checked by D1–D3 (no project-module mocks, helper never built, helper fails on stray requests) | Plan |
 | Reply source | Record from the e2e Docker Nextcloud and commit raw bodies (decided — PR thread Q1); recorded in the CI `E2E` workflow, returned as an artifact | Only a real server can reveal a wrong assumption about the API; the stack and a `raw()` recorder already exist | Plan |
-| Known bugs hit by the new tests (#118, #119, #121, #122, #123) | Write the correct expectation as `it.fails` with the issue number **(provisional — PR thread Q2)** | The suite stays green today and breaks the day a fix lands, so the fixer flips it | Plan |
+| Known bugs hit by the new tests (#118, #119, #121, #122, #123) | Write the correct expectation as `it.skip` with the issue number, plus a `// TODO(#<issue>): unskip …` comment (decided — PR thread Q2) | The suite stays green and the skipped count shows on every run; the phase PR comments on each bug issue so the fixer finds the test | Plan |
 | Fix those bugs here? | No; each already has its own issue | Profile S2: out-of-slice work is a named follow-up (PR thread Q3, resolved) | Profile |
 | Fault check tooling | A scripted fault list per phase, no Stryker | Profile Q8/S3: no new dependency (PR thread Q4, resolved) | Profile |
 | What is faked | Only `httpRequestWithAuthentication`, plus n8n's binary helpers as recorders; no project module is mocked | This keeps the full production path (profile Q1) | Issue / Plan |
@@ -99,10 +98,12 @@ and the files come back as the `reply-fixtures` artifact.
 - **Recording happens in CI.** `workflow_dispatch` on a branch runs that branch's workflow
   file. If the new input is rejected before it reaches `main`, the fallback is a
   `record-replies` PR label checked by the same job.
+- **Skipped tests do not announce a fix.** When a bug is fixed, its `it.skip` keeps
+  skipping until someone removes it. The TODO tag and the comment on the issue are the reminder.
 - **The fault lists are hand-picked.** Like the audit's, they show the pattern but do not
   measure a rate.
-- **Phase 3 may conflict with the #119 fix.** If that fix lands first, its `it.fails` case
-  is born as `it`.
+- **Phase 3 may conflict with the #119 fix.** If that fix lands first, its case is
+  written as a plain `it` with no TODO.
 - **Calendar URLs must stay on the credential's origin** (new on `main`). Harness calendar
   URLs use the harness `baseUrl`, or the node rejects them before any request.
 - **Phase 4 may conflict with the Calendar refactor.** If `refactor-current-apis` Phase 3
