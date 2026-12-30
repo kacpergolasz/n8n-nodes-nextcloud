@@ -4,6 +4,11 @@ name: E2E
 # Not part of CI: ~1 min of container startup and more moving parts than unit tests.
 on:
   workflow_dispatch:
+    inputs:
+      record_replies:
+        description: 'Record raw reply fixtures for operation tests'
+        type: boolean
+        default: false
   schedule:
     - cron: '0 5 * * 1'
   pull_request:
@@ -31,7 +36,22 @@ jobs:
 
       - run: npm ci
       - run: npm run build
-      - run: npm run test:e2e
+
+      - name: Run e2e tests
+        run: |
+          if [ "${{ inputs.record_replies }}" = "true" ]; then
+            RECORD_REPLIES=1 npm run test:e2e -- record-replies
+          else
+            npm run test:e2e
+          fi
+
+      - name: Upload reply fixtures
+        if: ${{ always() && inputs.record_replies == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: reply-fixtures
+          path: test/fixtures/replies/
+          if-no-files-found: error
 
       - name: Container logs on failure
         if: failure()
