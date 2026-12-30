@@ -6,7 +6,6 @@ import { fileURLToPath } from 'node:url';
 import { inject } from 'vitest';
 
 import { authenticatedRawRequest } from './http';
-import { compose, occ } from './nextcloud';
 import { ADMIN } from './oauth2';
 
 /**
@@ -125,37 +124,17 @@ describeRecord('record raw Nextcloud replies', () => {
 	});
 
 	it('records Deck replies', async () => {
-		// Empty boards list: record as a temporary user that has never used Deck.
-		const emptyUser = `recorder-empty-${Date.now().toString(36)}`;
-		const emptyPassword = 'recorder-empty-password';
-		compose(
-			'exec',
-			'-T',
-			'-e',
-			`OC_PASS=${emptyPassword}`,
-			'-u',
-			'www-data',
-			'nextcloud',
-			'php',
-			'occ',
-			'user:add',
-			'--password-from-env',
-			emptyUser,
-		);
-		const emptyAuth = `Basic ${Buffer.from(`${emptyUser}:${emptyPassword}`).toString('base64')}`;
-		const emptyBoards = await record('deck', 'boards.list.empty', 'GET', `${DECK_API}/boards`, {
-			authHeader: emptyAuth,
-		});
-		if (!Array.isArray(emptyBoards) || emptyBoards.length !== 0) {
-			throw new Error(`New user is not empty in Deck: ${JSON.stringify(emptyBoards)}`);
-		}
-		occ('user:delete', emptyUser);
-
-		// Remove active boards from earlier runs so the list holds only the recorded ones.
+		// Empty active boards list. Deck keeps a soft-deleted welcome board in GET /boards,
+		// so the raw reply still has a deletedAt row; the node filters it to an empty list.
 		const existingBoards = await callJson<DeckBoardLike[]>('GET', `${DECK_API}/boards`);
 		for (const board of existingBoards.filter((candidate) => !candidate.deletedAt)) {
 			await callJson('DELETE', `${DECK_API}/boards/${board.id}`);
 		}
+		const afterBoardCleanup = await callJson<DeckBoardLike[]>('GET', `${DECK_API}/boards`);
+		if (afterBoardCleanup.some((board) => !board.deletedAt)) {
+			throw new Error(`Deck still has active boards: ${JSON.stringify(afterBoardCleanup)}`);
+		}
+		await record('deck', 'boards.list.empty', 'GET', `${DECK_API}/boards`);
 
 		const boardA = (await record('deck', 'board.create', 'POST', `${DECK_API}/boards`, {
 			body: { title: 'E2E Deck Board A', color: '0082c9' },

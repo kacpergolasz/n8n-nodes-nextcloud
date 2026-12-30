@@ -113,8 +113,8 @@ const cardUpdate = loadReply('deck', 'card.update') as CardFixture;
 const cardReorder = loadReply('deck', 'card.reorder') as unknown;
 
 const activeBoards = boardsList.filter((board) => !board.deletedAt);
-const boardOne = boardsList.find((board) => board.id === boardGet.id) ?? boardsList[0];
-const boardTwo = boardsList.find((board) => board.id !== boardOne.id) ?? boardsList[1];
+const boardOne = activeBoards.find((board) => board.id === boardGet.id) ?? activeBoards[0];
+const boardTwo = activeBoards.find((board) => board.id !== boardOne.id) ?? activeBoards[1];
 const allCards = stacksList.flatMap((stack) => stack.cards ?? []);
 const cardOne = allCards.find((card) => card.id === cardGet.id) ?? allCards[0];
 const cardTwo = allCards.find((card) => card.id !== cardOne.id) ?? allCards[1];
