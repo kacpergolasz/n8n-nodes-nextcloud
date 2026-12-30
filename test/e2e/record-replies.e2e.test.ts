@@ -259,6 +259,18 @@ async function callRaw(
 	return await authenticatedRawCall(nextcloudUrl, AUTH_HEADER, method, path, request);
 }
 
+/** A setup call that must succeed, or the fixtures recorded after it are wrong. */
+async function callRawOk(
+	method: string,
+	path: string,
+	request: Parameters<typeof callRaw>[2],
+): Promise<void> {
+	const reply = await callRaw(method, path, request);
+	if (reply.status < 200 || reply.status >= 300) {
+		throw new Error(`${method} ${path} -> ${reply.status}: ${reply.text.slice(0, 300)}`);
+	}
+}
+
 async function cleanFilesRoot(): Promise<void> {
 	const listing = await callRaw('PROPFIND', FILES_DAV, {
 		headers: FILES_DAV_HEADERS,
@@ -305,7 +317,9 @@ async function cleanOcsShares(): Promise<void> {
 		'GET',
 		`${OCS_SHARES_API}?format=json`,
 	);
-	if (reply.status < 200 || reply.status >= 300) return;
+	if (reply.status < 200 || reply.status >= 300) {
+		throw new Error(`Listing shares -> ${reply.status}: ${reply.text.slice(0, 300)}`);
+	}
 	const parsed = JSON.parse(reply.text) as { ocs?: { data?: Array<{ id: number | string }> } };
 	for (const share of parsed.ocs?.data ?? []) {
 		const removed = await callRaw('DELETE', `${OCS_SHARES_API}/${share.id}?format=json`, {
@@ -350,7 +364,7 @@ async function recordFilesResponses(): Promise<void> {
 		rawBody: reportBytes,
 		headers: { 'Content-Type': 'application/pdf' },
 	});
-	await callRaw('PUT', filesHref('notes.txt'), {
+	await callRawOk('PUT', filesHref('notes.txt'), {
 		headers: { 'Content-Type': 'text/plain' },
 		body: notesBytes,
 	});
@@ -400,8 +414,8 @@ async function recordFilesResponses(): Promise<void> {
 		headers: {},
 	});
 
-	await callRaw('MKCOL', filesHref('Percent'), { headers: {} });
-	await callRaw('PUT', filesHref('Percent', '100% done.txt'), {
+	await callRawOk('MKCOL', filesHref('Percent'), { headers: {} });
+	await callRawOk('PUT', filesHref('Percent', '100% done.txt'), {
 		headers: { 'Content-Type': 'text/plain' },
 		body: percentBytes,
 	});
