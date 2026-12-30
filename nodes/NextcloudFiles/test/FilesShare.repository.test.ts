@@ -1,9 +1,7 @@
-
 import type { FilesClient } from '../files.client';
 import {
 	buildOcsFormBody,
 	createShare,
-	deleteShare,
 	listShares,
 	parseShare,
 	parseSharePasswordValidationResult,
@@ -103,23 +101,6 @@ describe('createShare', () => {
 		if (!result.success) {
 			expect(result.error.message).toBe('Data ważności już minęła');
 		}
-	});
-});
-
-describe('deleteShare', () => {
-	it('succeeds on the OCS envelope a successful DELETE returns (data: [])', async () => {
-		const client = {
-			delete: vi.fn(async () => ({
-				success: true as const,
-				response: {
-					ocs: { meta: { status: 'ok', statuscode: 200, message: 'OK' }, data: [] },
-				},
-			})),
-		};
-
-		const result = await deleteShare(client as unknown as FilesClient, { shareId: 42 });
-
-		expect(result).toEqual({ success: true, response: null });
 	});
 });
 

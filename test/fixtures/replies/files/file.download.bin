@@ -1,0 +1,5 @@
+# request: GET /remote.php/dav/files/admin/report.pdf
+# status: 200
+# nextcloud: 35.0.4
+# ---
+E2E Files report fixture

@@ -621,14 +621,14 @@ a client, only the transport-only keys change, and the tests do not assert them.
 
 #### Automated
 
-- [x] 1.1 Unit tests pass: `npm test` — 631ed3b
-- [x] 1.2 Lint passes: `npm run lint` — 631ed3b
-- [x] 1.3 Safety lint passes: `npm run lint:safety` — 631ed3b
-- [x] 1.4 D2: Build passes and the harness is absent from `dist/` — 631ed3b
-- [x] 1.5 D3: Harness self-test passes — 631ed3b
-- [x] 1.6 D1: No project-module mocks in the Deck operations test — 631ed3b
-- [x] 1.7 Deck reply fixtures recorded in CI — 631ed3b
-- [x] 1.8 Fault check: each injected Deck fault fails ≥ 1 test — 631ed3b
+- [x] 1.1 Unit tests pass: `npm test`
+- [x] 1.2 Lint passes: `npm run lint`
+- [x] 1.3 Safety lint passes: `npm run lint:safety`
+- [x] 1.4 D2: Build passes and the harness is absent from `dist/`
+- [x] 1.5 D3: Harness self-test passes
+- [x] 1.6 D1: No project-module mocks in the Deck operations test
+- [x] 1.7 Deck reply fixtures recorded in CI
+- [x] 1.8 Fault check: each injected Deck fault fails ≥ 1 test
 
 #### Manual
 
@@ -638,25 +638,25 @@ a client, only the transport-only keys change, and the tests do not assert them.
 
 #### Automated
 
-- [x] 2.1 Unit tests pass: `npm test` — b1de2b3
-- [x] 2.2 Lint passes: `npm run lint` — b1de2b3
-- [x] 2.3 Safety lint passes: `npm run lint:safety` — b1de2b3
-- [x] 2.4 Build passes: `npm run build` — b1de2b3
-- [x] 2.5 D1: No project-module mocks in the News operations test — b1de2b3
-- [x] 2.6 News reply fixtures recorded in CI — b1de2b3
-- [x] 2.7 Fault check: each injected News fault fails ≥ 1 test — b1de2b3
+- [x] 2.1 Unit tests pass: `npm test`
+- [x] 2.2 Lint passes: `npm run lint`
+- [x] 2.3 Safety lint passes: `npm run lint:safety`
+- [x] 2.4 Build passes: `npm run build`
+- [x] 2.5 D1: No project-module mocks in the News operations test
+- [x] 2.6 News reply fixtures recorded in CI
+- [x] 2.7 Fault check: each injected News fault fails ≥ 1 test
 
 ### Phase 3: Files and Files Trigger
 
 #### Automated
 
-- [ ] 3.1 Unit tests pass: `npm test`
-- [ ] 3.2 Lint passes: `npm run lint`
-- [ ] 3.3 Safety lint passes: `npm run lint:safety`
-- [ ] 3.4 Build passes: `npm run build`
-- [ ] 3.5 D1: No project-module mocks in the Files operations tests
-- [ ] 3.6 Files reply fixtures recorded in CI
-- [ ] 3.7 Fault check: each injected Files fault fails ≥ 1 test
+- [x] 3.1 Unit tests pass: `npm test`
+- [x] 3.2 Lint passes: `npm run lint`
+- [x] 3.3 Safety lint passes: `npm run lint:safety`
+- [x] 3.4 Build passes: `npm run build`
+- [x] 3.5 D1: No project-module mocks in the Files operations tests
+- [x] 3.6 Files reply fixtures recorded in CI
+- [x] 3.7 Fault check: each injected Files fault fails ≥ 1 test
 
 ### Phase 4: Calendar
 

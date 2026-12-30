@@ -306,6 +306,11 @@ function createPollContext(
 	return {
 		getMode: () => input.mode ?? 'trigger',
 		getNodeParameter,
+		getCredentials: async () => ({
+			baseUrl: BASE_URL,
+			username: USERNAME,
+			appPassword: APP_PASSWORD,
+		}),
 		getWorkflowStaticData: () => staticData,
 		getNode: () => nodeMetadata(node),
 		helpers,

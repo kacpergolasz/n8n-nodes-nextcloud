@@ -1,0 +1,5 @@
+# request: DELETE /ocs/v2.php/apps/files_sharing/api/v1/shares/4?format=json
+# status: 200
+# nextcloud: 35.0.4
+# ---
+{"ocs":{"meta":{"status":"ok","statuscode":200,"message":"OK"},"data":[]}}
