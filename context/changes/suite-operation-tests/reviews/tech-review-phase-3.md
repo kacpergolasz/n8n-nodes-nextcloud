@@ -80,7 +80,7 @@ No CRITICAL or new security finding: the fixtures hold no token, cookie, passwor
 - **Location**: test/e2e/record-replies.e2e.test.ts (`cleanOcsShares`, the `notes.txt` and `Percent` writes)
 - **Detail**: A failed share listing was read as "nothing to clean", and three setup writes were not status-checked.
 - **Fix**: Throw with the status and body.
-- **Decision**: FIXED. The recorder needs Docker and was not run after this edit; it is type-checked and linted only.
+- **Decision**: FIXED. Verified by a recording run of the `E2E` workflow on aa50ddc (run 52777421005, passed).
 
 ### F7 — Empty share list and filter normalisation were untested
 
