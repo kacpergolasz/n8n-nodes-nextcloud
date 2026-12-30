@@ -44,8 +44,21 @@ replies are recorded from a real Nextcloud, not generated from the code's own ty
   raw News and OCS replies in `action-responses.e2e.test.ts` (`raw()`, `E2E_EVIDENCE`). No
   raw reply is committed today. The pin-data in `test/fixtures/pin-data/` is built from
   entity types (parsed output), so it cannot catch a wrong assumption about the API.
-- **CI on `main` is red.** A pin-data factory lacks `nextUpdateTime` (#117). The fix is
-  planned separately in PR #133.
+- **CI gained a "would the tests notice?" check** (`.github/workflows/change-checks.yml`,
+  `scripts/change_checks.py`). It swaps the old production code under changed tests and
+  flags tests that still pass. In this change only tests and fixtures move, so the swap has
+  nothing to undo. The phase fault lists below do that job by hand. Editing `e2e.yml` shows
+  up as a LOOK ("edits the checks themselves"), not a STOP.
+- **Calendar changed on `main` since the issue's audit** (`ics-date-time-correctness-*` and
+  `calendar-allday-update-default`):
+  - Update Fields `allDay` is now an option, `keep` / `allDay` / `timed`
+    (`resources/event/index.ts`).
+  - Dates go through `IcsDateValue` (`ics/values/`).
+  - Calendar URLs must be on the credential's origin (`GenericFunctions.ts:240`,
+    `assertSameOrigin`).
+  - New tests call `eventUpdate` directly with HTTP faked (`test/eventUpdate.test.ts`).
+    They assert the PUT body for every date mode but not the method, URL or headers. They
+    test ICS patch rules, not canned replies, so they stay.
 
 ## Desired End State
 
@@ -94,9 +107,10 @@ replies are recorded from a real Nextcloud, not generated from the code's own ty
   upload). These are n8n's own binary helpers, not Nextcloud I/O. The harness supplies
   simple recording versions of them. The issue's "only `httpRequestWithAuthentication`
   faked" means no project module is mocked.
-- **Calendar output is not deterministic.** Its ids come from `Date.now()`, and the UID and
-  DTSTAMP are set at `nodes/NextcloudCalendar/ics/build.ts:23,30`. Calendar tests need
-  `vi.useFakeTimers()` with a fixed system time.
+- **Calendar output is not deterministic.** The event id comes from `Date.now()`
+  (`resources/event/create.ts:29`). The UID and DTSTAMP are set at
+  `nodes/NextcloudCalendar/ics/build.ts:25,32`. Calendar tests need `vi.useFakeTimers()` with
+  a fixed system time.
 - **Recorded hrefs name the user.** They are host-relative with the e2e user
   (`/remote.php/dav/files/admin/…`, `/remote.php/dav/calendars/admin/…`). The harness
   credentials must use `username: 'admin'` and a fixed `baseUrl`.
@@ -106,7 +120,8 @@ replies are recorded from a real Nextcloud, not generated from the code's own ty
   - #122 Deck empty Get Many reports "not supported" (`NextcloudDeck.node.ts:188-194`).
   - #119 a `%` in a Files name breaks decoding (`NextcloudFiles/shared/filesPaths.ts:65-93`).
   - #121 Calendar Get Many filters on the wrong DTSTART
-    (`NextcloudCalendar/GenericFunctions.ts:355-374`).
+    (`parseDtStartFromIcs`, `NextcloudCalendar/GenericFunctions.ts:376`; still reads TZID
+    wall time as UTC).
   - #123 News Oldest First `nextOffset` (`NextcloudNews/resources/item/getAll.ts:24-33`).
 
 ## What We're NOT Doing
@@ -148,6 +163,24 @@ than hard-coding them.
 issue number in the title (provisional, PR thread Q2). They pass today because they fail.
 They break, loudly, the day the fix lands, and the fixer then turns them into plain `it`.
 
+## Design Pattern
+
+**Pattern**: none. The change adds tests and one shared test helper (a fake n8n context).
+It does not change how production code is built.
+
+**Why here**: The production layers it exercises already exist: client and repository for
+Deck/News/Files, `GenericFunctions` for Calendar. The helper is plain test setup used by four
+test files. Naming a pattern for it would add a structure the code does not need.
+
+**Already used in**: The fake context follows the existing per-test mocks, for example
+`nodes/NextcloudDeck/test/NextcloudDeck.execute.test.ts:14`. It gathers them into one module.
+
+| ID | What the finished code must show | Checked by |
+| --- | --- | --- |
+| D1 | No `*.operations.test.ts` calls `vi.mock` or `vi.spyOn` on a project module; the only network fake is the harness's `httpRequestWithAuthentication` | Phase 1–4 automated: `! grep -nE "vi\.(mock\|spyOn)\(" nodes/*/test/*.operations.test.ts` |
+| D2 | Nothing from `nodes/shared/test/` is built or published | Phase 1 automated: build, then no `shared/test` path in `dist/` |
+| D3 | The harness itself fails a test on an extra request, an unconsumed reply, or a parameter read for an item that does not define it | Phase 1 automated: `nodes/shared/test/harness.test.ts` |
+
 ## Critical Implementation Details
 
 - **Harness contract.** Later phases depend on it, so its signature is fixed here:
@@ -181,8 +214,10 @@ They break, loudly, the day the fix lands, and the fixer then turns them into pl
 - **Pin the binary download options.** For Files download and News favicon, the tests must
   assert `encoding:'arraybuffer'` and `json:false`. Without them n8n decodes the bytes as
   UTF-8, so these keys are part of the contract.
-- **Calendar timezone.** Calendar tests set `process.env.TZ`-independent expectations: ICS
-  bodies are compared after normalising DTSTAMP, or with a fixed fake time.
+- **Calendar timezone.** Calendar expectations must not depend on the machine's `TZ`. Pin
+  time with fake timers, and give `start`/`end` as ISO strings with an offset.
+- **Calendar origin.** Calendar parameters given as absolute URLs must use the harness
+  `baseUrl` origin, or `assertSameOrigin` rejects them before any request.
 
 ## Phase 1: Harness, reply recording, and Deck
 
@@ -269,7 +304,9 @@ mocks `undefined` (hiding #118) is replaced by the operations test.
 - Unit tests pass: `npm test`
 - Lint passes: `npm run lint`
 - Safety lint passes: `npm run lint:safety`
-- Build passes and the harness is absent from `dist/`: `npm run build && ! find dist -path '*shared/test*' | grep -q .`
+- D2: Build passes and the harness is absent from `dist/`: `npm run build && ! find dist -path '*shared/test*' | grep -q .`
+- D3: Harness self-test passes: `npx vitest run nodes/shared/test/harness.test.ts`
+- D1: No project-module mocks in the operations test: `! grep -nE "vi\.(mock|spyOn)\(" nodes/NextcloudDeck/test/*.operations.test.ts`
 - Deck reply fixtures recorded in CI: `gh workflow run e2e.yml --ref <branch> -f record_replies=true`, then `gh run download <run> -n reply-fixtures -D test/fixtures/replies`; committed files match the artifact
 - Fault check: each of the injected Deck faults fails ≥ 1 test (DELETE→GET on board delete; card update PUT body missing `owner`; `itemIndex` 0 for `title` in card create; stacks URL missing `/boards/{id}`; picker returns `id` as number); results listed in the PR
 
@@ -338,6 +375,7 @@ test does not cover, keep it and add a request assertion.
 - Lint passes: `npm run lint`
 - Safety lint passes: `npm run lint:safety`
 - Build passes: `npm run build`
+- D1: No project-module mocks in the News operations tests: `! grep -nE "vi\.(mock|spyOn)\(" nodes/NextcloudNews/test/*.operations.test.ts`
 - News reply fixtures recorded in CI: `gh workflow run e2e.yml --ref <branch> -f record_replies=true`, then `gh run download <run> -n reply-fixtures -D test/fixtures/replies`; committed files match the artifact
 - Fault check: each injected News fault fails ≥ 1 test (feed delete method; markMultiple URL without `/multiple`; item getAll `type` for folder scope; feed move body key; favicon without `encoding`); results listed in the PR
 
@@ -417,6 +455,7 @@ now also asserts the validate URL and body.
 - Lint passes: `npm run lint`
 - Safety lint passes: `npm run lint:safety`
 - Build passes: `npm run build`
+- D1: No project-module mocks in the Files operations tests: `! grep -nE "vi\.(mock|spyOn)\(" nodes/NextcloudFiles*/test/*.operations.test.ts`
 - Files reply fixtures recorded in CI: `gh workflow run e2e.yml --ref <branch> -f record_replies=true`, then `gh run download <run> -n reply-fixtures -D test/fixtures/replies`; committed files match the artifact
 - Fault check: each injected fault fails ≥ 1 test (file delete DELETE→GET; folder delete DELETE→GET; COPY without `Overwrite`; share update sending unselected fields; trigger not calling `setSnapshot`); results listed in the PR
 
@@ -451,7 +490,10 @@ VTIMEZONE block, so that #121 has its real input.
 
 **Intent**: Cover create, get, getAll (PROPFIND without filters and REPORT with
 `after`/`before`), update (GET then PUT of the patched ICS) and delete, plus the picker.
-Use 2 items with different calendars and event ids.
+Use 2 items with different calendars and event ids. For update, item 0 uses
+`allDay: 'keep'` with a summary change and item 1 uses `allDay: 'timed'` with Start and End.
+The ICS rules for every date mode stay in `eventUpdate.test.ts`; the operations test proves
+the request sequence and the item index.
 
 **Contract**:
 - **Time.** Use fake timers at a fixed instant, so the created event's href, UID and DTSTAMP
@@ -464,10 +506,11 @@ Use 2 items with different calendars and event ids.
 
 #### 3. Calendar canned-reply review
 
-**File**: `nodes/NextcloudCalendar/test/getAll.test.ts`
+**File**: `nodes/NextcloudCalendar/test/getAll.test.ts`, `nodes/NextcloudCalendar/test/eventUpdate.test.ts`
 
-**Intent**: The `eventGetAll` direct calls are superseded by the operations test. Delete
-them and keep the pure `buildListEventsRequest` tests.
+**Intent**: The `eventGetAll` direct calls in `getAll.test.ts` are superseded by the
+operations test. Delete them and keep the pure `buildListEventsRequest` tests.
+`eventUpdate.test.ts` stays as it is: it checks patch semantics, not its own reply.
 
 ### Success Criteria:
 
@@ -477,6 +520,7 @@ them and keep the pure `buildListEventsRequest` tests.
 - Lint passes: `npm run lint`
 - Safety lint passes: `npm run lint:safety`
 - Build passes: `npm run build`
+- D1: No project-module mocks in the Calendar operations test: `! grep -nE "vi\.(mock|spyOn)\(" nodes/NextcloudCalendar/test/*.operations.test.ts`
 - Calendar reply fixtures recorded in CI: `gh workflow run e2e.yml --ref <branch> -f record_replies=true`, then `gh run download <run> -n reply-fixtures -D test/fixtures/replies`; committed files match the artifact
 - Fault check: each injected fault fails ≥ 1 test (delete DELETE→GET; create without `Content-Type`; update skipping the GET; getAll REPORT without time-range; picker using `displayname` as value); results listed in the PR
 
@@ -516,7 +560,8 @@ a client, only the transport-only keys change, and the tests do not assert them.
 ## References
 
 - Feature issue: #120
-- CI prerequisite: #117 / PR #133
+- CI "would the tests notice?" check: `scripts/change_checks.py`
+- Calendar date rework on `main`: `context/changes/ics-date-time-correctness-ics-date-duration-value/`
 - Known bugs: #118, #119, #121, #122, #123
 - Existing raw-reply recorder: `test/e2e/action-responses.e2e.test.ts:38-57`
 - Lessons: `context/foundation/lessons.md`, *Password-policy validate*
@@ -532,13 +577,15 @@ a client, only the transport-only keys change, and the tests do not assert them.
 - [ ] 1.1 Unit tests pass: `npm test`
 - [ ] 1.2 Lint passes: `npm run lint`
 - [ ] 1.3 Safety lint passes: `npm run lint:safety`
-- [ ] 1.4 Build passes and the harness is absent from `dist/`
-- [ ] 1.5 Deck reply fixtures recorded from the e2e stack
-- [ ] 1.6 Fault check: each injected Deck fault fails ≥ 1 test
+- [ ] 1.4 D2: Build passes and the harness is absent from `dist/`
+- [ ] 1.5 D3: Harness self-test passes
+- [ ] 1.6 D1: No project-module mocks in the Deck operations test
+- [ ] 1.7 Deck reply fixtures recorded in CI
+- [ ] 1.8 Fault check: each injected Deck fault fails ≥ 1 test
 
 #### Manual
 
-- [ ] 1.7 Kacper agrees the Deck pattern is the template for new apps
+- [ ] 1.9 Kacper agrees the Deck pattern is the template for new apps
 
 ### Phase 2: News
 
@@ -548,8 +595,9 @@ a client, only the transport-only keys change, and the tests do not assert them.
 - [ ] 2.2 Lint passes: `npm run lint`
 - [ ] 2.3 Safety lint passes: `npm run lint:safety`
 - [ ] 2.4 Build passes: `npm run build`
-- [ ] 2.5 News reply fixtures recorded from the e2e stack
-- [ ] 2.6 Fault check: each injected News fault fails ≥ 1 test
+- [ ] 2.5 D1: No project-module mocks in the News operations test
+- [ ] 2.6 News reply fixtures recorded in CI
+- [ ] 2.7 Fault check: each injected News fault fails ≥ 1 test
 
 ### Phase 3: Files and Files Trigger
 
@@ -559,8 +607,9 @@ a client, only the transport-only keys change, and the tests do not assert them.
 - [ ] 3.2 Lint passes: `npm run lint`
 - [ ] 3.3 Safety lint passes: `npm run lint:safety`
 - [ ] 3.4 Build passes: `npm run build`
-- [ ] 3.5 Files reply fixtures recorded from the e2e stack
-- [ ] 3.6 Fault check: each injected Files fault fails ≥ 1 test
+- [ ] 3.5 D1: No project-module mocks in the Files operations tests
+- [ ] 3.6 Files reply fixtures recorded in CI
+- [ ] 3.7 Fault check: each injected Files fault fails ≥ 1 test
 
 ### Phase 4: Calendar
 
@@ -570,5 +619,6 @@ a client, only the transport-only keys change, and the tests do not assert them.
 - [ ] 4.2 Lint passes: `npm run lint`
 - [ ] 4.3 Safety lint passes: `npm run lint:safety`
 - [ ] 4.4 Build passes: `npm run build`
-- [ ] 4.5 Calendar reply fixtures recorded from the e2e stack
-- [ ] 4.6 Fault check: each injected Calendar fault fails ≥ 1 test
+- [ ] 4.5 D1: No project-module mocks in the Calendar operations test
+- [ ] 4.6 Calendar reply fixtures recorded in CI
+- [ ] 4.7 Fault check: each injected Calendar fault fails ≥ 1 test
