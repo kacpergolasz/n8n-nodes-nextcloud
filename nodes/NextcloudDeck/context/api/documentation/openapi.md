@@ -103,7 +103,7 @@ All REST paths are relative to the REST base URL unless marked **OCS** (relative
 | PUT | `/boards/{boardId}/stacks/{stackId}/cards/{cardId}/removeLabel` | Remove a label from a card | path: `boardId`, `stackId`, `cardId` (Integer) | `labelId` (Integer) | 200 |
 | PUT | `/boards/{boardId}/stacks/{stackId}/cards/{cardId}/assignUser` | Assign a user to a card | path: `boardId`, `stackId`, `cardId` (Integer) | `userId` (String) | 200: [CardAssignment](#entity-cardassignment) / 400: user already assigned or not part of board |
 | PUT | `/boards/{boardId}/stacks/{stackId}/cards/{cardId}/unassignUser` | Unassign a user from a card | path: `boardId`, `stackId`, `cardId` (Integer) | `userId` (String) | 200 |
-| PUT | `/boards/{boardId}/stacks/{stackId}/cards/{cardId}/reorder` | Change sorting order / move card | path: `boardId`, `stackId` (**destination** stack), `cardId` (Integer) | `order` (Integer, target position). Body `stackId` is ignored; see [Implementation notes](#implementation-notes-this-node) | 200: array of [Card](#entity-card) (the cards whose order changed) |
+| PUT | `/boards/{boardId}/stacks/{stackId}/cards/{cardId}/reorder` | Change sorting order / move card | path: `boardId`, `stackId` (**destination** stack), `cardId` (Integer) | `order` (Integer, target position). Body `stackId` is ignored; see [Implementation notes](#implementation-notes-this-node) | 200: array of [Card](#entity-card) (all cards of the destination stack) |
 
 ### Labels
 

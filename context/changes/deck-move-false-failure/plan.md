@@ -200,7 +200,7 @@ are given in the shapes `resolveStackFromInput` / `resolveCardId` accept.
 **File**: `nodes/NextcloudDeck/context/api/documentation/openapi.md`
 
 **Intent**: In the Cards table, change reorder's success response from `200` to
-`200: array of Card (the cards whose order changed)`; extend Implementation note 2 with one
+`200: array of Card (all cards of the destination stack)`; extend Implementation note 2 with one
 sentence that the node discards this reply and treats any JSON body as success.
 
 **Contract**: Cards table row for `.../reorder` (line ~106) and Implementation note 2 (line ~55).
