@@ -10,7 +10,8 @@ JSON reply as an acknowledgement, proves it with a realistic unit test, and adds
 coverage for Move plus a recorded check of every other body-discarding Deck write.
 
 Complexity: **LOW**. One shared helper and one repository are touched, the fix shape is
-settled by profile rules Q6/Q7, and the remaining work is tests and docs. Decisions examined: 4
+settled by profile rules Q6/Q7, and the remaining work is tests and docs. Design pattern: `none`
+(stays in the existing Repository pattern). Decisions examined: 4
 (fix scope, Move output, string replies, e2e scope), all answered from the profile (resolved
 PR threads Q1–Q4).
 
@@ -98,6 +99,41 @@ verdict). Keep one guard: a string body on a JSON request means the reply could 
 so it stays an error, but with an honest message. Then pin the behaviour with realistic unit
 tests (Phase 1) and live evidence (Phase 2).
 
+## Design Pattern
+
+**Pattern**: `none` — the fix stays inside the Repository pattern the suite already uses: each
+`*.repository.ts` owns the calls for one kind of record and checks what comes back, and the
+shared result helper (`nodes/shared/apiResult.ts`) is the one place that decides what counts as
+a successful reply.
+
+**Why here**: the bug is one wrong rule in that shared helper (`length(0)`), not a missing
+structure. Changing the rule where it lives fixes every caller at once; no new module, wrapper
+or per-operation schema is needed.
+
+**Already used in**: `nodes/NextcloudDeck/repositories/DeckCard.repository.ts:13` (and every
+other repository) import `parseEmpty` / `parseWith` from `nodes/shared/apiResult.ts:33-58`.
+
+Failure handling: the only failure-table entry that applies is **Retry**, and it argues against
+any change here: Move is not safe to repeat (a second reorder moves the card again), so the fix
+removes the false error that triggers user retries instead of adding retries.
+
+| ID | What the finished code must show | Checked by |
+| --- | --- | --- |
+| D1 | `reorderCard` still returns `parseEmpty(...)`; no reorder-specific reply schema exists | Review of phase 1 |
+| D2 | `parseEmpty` returns success for a non-empty array of cards; this test fails on the old `length(0)` rule | Phase 1 automated: `npm test` |
+| D3 | A string reply fails with a message that says the reply was not JSON and the action may have been applied, and does not contain the body text | Phase 1 automated: `npm test` |
+| D4 | Card → Move through `NextcloudDeck.execute` with a list-of-cards reply returns `moved: true` and sends exactly one PUT | Phase 1 automated: `npm test` |
+
+## Critical Implementation Details
+
+- **Tests must fail without the fix.** CI's `change-checks` job (`scripts/change_checks.py`)
+  flags changed tests that also pass on the base commit. The D2 and D4 tests must use a
+  list-of-cards reply so they fail against the old `length(0)` rule.
+- **One n8n login for the whole e2e run.** Since `b0dfcf8` the suites share the owner session from
+  `test/e2e/globalSetup.ts` (n8n allows 5 logins a minute). Phase 2 extends the existing
+  `setupOAuth2Suite` in `action-responses.e2e.test.ts`. It does not add a new suite setup or
+  login.
+
 ## Phase 1: Acknowledge any JSON reply on body-discarding writes
 
 ### Overview
@@ -178,6 +214,9 @@ sentence that the node discards this reply and treats any JSON body as success.
 - Safety lint passes: `npm run lint:safety`
 - Build passes: `npm run build`
 - CI `ci.yml` checks green on the phase PR
+- D2: `parseEmpty` accepts a non-empty card list (fails on the old rule): `npm test`
+- D3: a string reply fails with the "not JSON, may have been applied" message without the body: `npm test`
+- D4: Card → Move with a card-list reply returns `moved: true` and sends one PUT: `npm test`
 
 #### Manual Verification:
 
@@ -294,6 +333,9 @@ server')`.
 - [ ] 1.3 Safety lint passes: `npm run lint:safety`
 - [ ] 1.4 Build passes: `npm run build`
 - [ ] 1.5 CI `ci.yml` checks green on the phase PR
+- [ ] 1.6 D2: `parseEmpty` accepts a non-empty card list (fails on the old rule)
+- [ ] 1.7 D3: a string reply fails with the "not JSON, may have been applied" message without the body
+- [ ] 1.8 D4: Card → Move with a card-list reply returns `moved: true` and sends one PUT
 
 ### Phase 2: Live e2e coverage for Move and Deck writes
 

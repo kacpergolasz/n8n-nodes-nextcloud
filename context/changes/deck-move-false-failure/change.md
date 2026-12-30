@@ -1,9 +1,9 @@
 ---
 change_id: deck-move-false-failure
 title: Card Move reports failure after the move succeeded
-status: plan_reviewed
+status: planned
 created: 2026-12-23
-updated: 2026-12-23
+updated: 2026-12-30
 archived_at: null
 ---
 

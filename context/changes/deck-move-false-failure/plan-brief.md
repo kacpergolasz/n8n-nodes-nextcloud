@@ -25,10 +25,12 @@ applied. Realistic unit tests and a live e2e run prove it.
 ## Key Decisions Made
 
 Complexity: **LOW** — one shared helper and one repository change; the fix shape follows from
-profile rules; the rest is tests and docs. 4 decisions examined, all answered from the profile.
+profile rules; the rest is tests and docs. Design pattern `none`. 4 decisions examined, all
+answered from the profile.
 
 | Decision | Choice | Why (1 sentence) | Source |
 |---|---|---|---|
+| Design pattern | `none` — stay in the existing Repository pattern: one shared helper decides what a successful reply is | The bug is one wrong rule in that helper; fixing it there fixes every caller without new structure. | Plan |
 | Fix scope (Q1) | Widen shared `parseEmpty` to accept any JSON body | The node discards the body, so its shape must not decide success; fixes the whole class, not one op (Q6, Q7). | Plan (profile) |
 | Move output (Q2) | Unchanged `{ id, stackId, order, moved: true }` | Bug fix keeps existing behaviour; returning the card is a separate idea (A8, S2). | Plan (profile) |
 | String replies (Q3) | Still an error, with an honest "could not read, may have been applied" message | A non-JSON page is "could not read", not success, and not a "rejected" verdict (Q7, X2). | Plan (profile) |
@@ -60,7 +62,7 @@ same production helper.
 | 1. Acknowledge any JSON reply | Bug fixed; helper, repository, execute tests; Deck API notes | A caller relying on `parseEmpty` rejecting arrays (none found) |
 | 2. Live e2e coverage | Move through n8n + recorded Deck write replies checked by `parseEmpty` | e2e needs the Deck app from the app store; runs only in CI (`e2e` label) |
 
-**Prerequisites:** none beyond `main` @ 2ee1820.
+**Prerequisites:** none; plan rebased onto `main` @ 268efb9 (was 2ee1820).
 **Estimated effort:** ~2 short sessions (one per phase).
 
 ## Open Risks & Assumptions
@@ -68,6 +70,8 @@ same production helper.
 - Upstream reply shapes come from reading `nextcloud/deck` source, not a live server; Phase 2
   confirms them live.
 - Docker is not available to the agent; Phase 2 is verified only by the CI `e2e` workflow.
+- CI's `change-checks` job flags tests that would pass without the change; the new tests use a
+  card-list reply so they fail on the old rule.
 
 ## Success Criteria (Summary)
 
