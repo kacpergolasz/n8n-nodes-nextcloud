@@ -1,4 +1,5 @@
 /* eslint-disable @n8n/community-nodes/no-restricted-globals, @n8n/community-nodes/no-restricted-imports -- dev-only e2e harness, never published (package files: dist) */
+import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { inject } from 'vitest';
 
 import { authenticatedRawRequest } from './http';
-import { ensureApp } from './nextcloud';
+import { compose, ensureApp, occ } from './nextcloud';
 import { ADMIN } from './oauth2';
 
 /**
@@ -17,6 +18,8 @@ import { ADMIN } from './oauth2';
  */
 const REPLIES_ROOT = fileURLToPath(new URL('../fixtures/replies/', import.meta.url));
 const DECK_API = '/index.php/apps/deck/api/v1.0';
+const NEWS_API = '/index.php/apps/news/api/v1-3';
+const RUN_ID = Date.now().toString(36);
 const AUTH_HEADER = `Basic ${Buffer.from(`${ADMIN.user}:${ADMIN.password}`).toString('base64')}`;
 
 const recording = process.env.RECORD_REPLIES === '1';
@@ -57,6 +60,25 @@ interface DeckCardLike {
 	owner?: string | { primaryKey?: string; uid?: string };
 }
 
+interface NewsFolderLike {
+	id: number;
+	name: string;
+}
+
+interface NewsFeedLike {
+	id: number;
+	url: string;
+	title: string;
+	folderId?: number | null;
+}
+
+interface NewsItemLike {
+	id: number;
+}
+
+const FAVICON_PNG_BASE64 =
+	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+
 async function callJson<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {
 	const reply = await authenticatedRawRequest(nextcloudUrl, AUTH_HEADER, method, path, body);
 	if (reply.status < 200 || reply.status >= 300) {
@@ -74,6 +96,7 @@ async function record(
 		body?: unknown;
 		extension?: 'json' | 'xml' | 'ics' | 'bin';
 		authHeader?: string;
+		requireImage?: boolean;
 	} = {},
 ): Promise<unknown> {
 	const reply = await authenticatedRawRequest(
@@ -88,6 +111,15 @@ async function record(
 			`Recording ${app}/${name} failed: ${method} ${path} -> ${reply.status}: ` +
 				reply.text.slice(0, 500),
 		);
+	}
+	if (options.requireImage) {
+		const contentType = reply.headers.get('content-type') ?? '';
+		if (!contentType.startsWith('image/') || reply.body.length === 0) {
+			throw new Error(
+				`Recording ${app}/${name} expected an image reply, got ${contentType || 'no content-type'} ` +
+					`(${reply.body.length} bytes)`,
+			);
+		}
 	}
 	const extension = options.extension ?? 'json';
 	const header = [
@@ -107,6 +139,39 @@ async function record(
 		return reply.text ? JSON.parse(reply.text) : '';
 	}
 	return reply.body;
+}
+
+function publishNewsFeed(fileName: string, faviconName: string, title: string): string {
+	occ('config:system:set', 'allow_local_remote_servers', '--value=true', '--type=boolean');
+	const xml = (
+		`<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel>` +
+		`<title>${title}</title><link>http://localhost/</link><description>e2e</description>` +
+		`<image><url>http://localhost/${faviconName}</url><title>${title}</title>` +
+		`<link>http://localhost/</link></image>` +
+		[1, 2, 3]
+			.map(
+				(n) =>
+					`<item><title>Item ${n}</title><link>http://localhost/e2e/${RUN_ID}/${n}</link>` +
+					`<guid>e2e-${RUN_ID}-${n}</guid><description>Item ${n}</description>` +
+					`<pubDate>Sun, 20 Dec 2026 1${n}:00:00 GMT</pubDate></item>`,
+			)
+			.join('') +
+		`</channel></rss>`
+	).replace(/'/g, "'\\''");
+	compose('exec', '-T', 'nextcloud', 'sh', '-c', `printf '%s' '${xml}' > /var/www/html/${fileName}`);
+	compose(
+		'exec',
+		'-T',
+		'nextcloud',
+		'sh',
+		'-c',
+		`printf '%s' '${FAVICON_PNG_BASE64}' | base64 -d > /var/www/html/${faviconName}`,
+	);
+	return `http://localhost/${fileName}`;
+}
+
+function feedUrlHash(feedUrl: string): string {
+	return createHash('md5').update(feedUrl, 'utf8').digest('hex');
 }
 
 function ownerUid(card: DeckCardLike): string {
@@ -271,5 +336,121 @@ describeRecord('record raw Nextcloud replies', () => {
 			`${DECK_API}/boards/${boardA.id}/stacks/${stackTwo.id}/cards/${cardOne.id}/reorder`,
 			{ body: { order: 0, stackId: stackTwo.id } },
 		);
+	});
+
+	it('records News replies', async () => {
+		ensureApp('news');
+
+		// Start from empty lists so the recorded list fixtures hold only this run's entities.
+		const existingFolders = await callJson<NewsFolderLike[]>('GET', `${NEWS_API}/folders`);
+		for (const folder of existingFolders) {
+			await callJson('DELETE', `${NEWS_API}/folders/${folder.id}`);
+		}
+		const existingFeeds = await callJson<NewsFeedLike[]>('GET', `${NEWS_API}/feeds`);
+		for (const feed of existingFeeds) {
+			await callJson('DELETE', `${NEWS_API}/feeds/${feed.id}`);
+		}
+
+		const folderOne = (await record('news', 'folder.create', 'POST', `${NEWS_API}/folders`, {
+			body: { name: `E2E News Folder One ${RUN_ID}` },
+		})) as unknown as { folders: NewsFolderLike[] };
+		const folderOneId = folderOne.folders[0].id;
+		const folderTwo = await callJson<{ folders: NewsFolderLike[] }>(
+			'POST',
+			`${NEWS_API}/folders`,
+			{ name: `E2E News Folder Two ${RUN_ID}` },
+		);
+		const folderTwoId = folderTwo.folders[0].id;
+
+		await record('news', 'folders.list', 'GET', `${NEWS_API}/folders`);
+
+		const feedOneUrl = publishNewsFeed(
+			`e2e-news-feed-one-${RUN_ID}.html`,
+			`e2e-news-favicon-one-${RUN_ID}.png`,
+			`E2E News Feed One ${RUN_ID}`,
+		);
+		const feedOneReply = (await record('news', 'feed.create', 'POST', `${NEWS_API}/feeds`, {
+			body: { url: feedOneUrl, folderId: folderOneId },
+		})) as unknown as { feeds: NewsFeedLike[] };
+		const feedOne = feedOneReply.feeds[0];
+
+		const feedTwoUrl = publishNewsFeed(
+			`e2e-news-feed-two-${RUN_ID}.html`,
+			`e2e-news-favicon-two-${RUN_ID}.png`,
+			`E2E News Feed Two ${RUN_ID}`,
+		);
+		const feedTwo = (
+			await callJson<{ feeds: NewsFeedLike[] }>('POST', `${NEWS_API}/feeds`, {
+				url: feedTwoUrl,
+				folderId: folderTwoId,
+			})
+		).feeds[0];
+
+		await record('news', 'feeds.list', 'GET', `${NEWS_API}/feeds`);
+
+		await record('news', 'feed.rename', 'POST', `${NEWS_API}/feeds/${feedOne.id}/rename`, {
+			body: { feedTitle: `E2E News Feed One renamed ${RUN_ID}` },
+		});
+		await record('news', 'feed.move', 'POST', `${NEWS_API}/feeds/${feedTwo.id}/move`, {
+			body: { folderId: folderOneId },
+		});
+
+		const allItems = await callJson<{ items: NewsItemLike[] }>(
+			'GET',
+			`${NEWS_API}/items?type=0&id=${feedOne.id}&batchSize=-1&getRead=true`,
+		);
+		if (allItems.items.length < 3) {
+			throw new Error(`expected at least 3 News items, got ${allItems.items.length}`);
+		}
+		const itemIds = allItems.items.map((item) => item.id);
+		const highestItemId = Math.max(...itemIds);
+
+		await record('news', 'feed.read', 'POST', `${NEWS_API}/feeds/${feedOne.id}/read`, {
+			body: { newestItemId: highestItemId },
+		});
+
+		await record(
+			'news',
+			'items.list.full',
+			'GET',
+			`${NEWS_API}/items?batchSize=3&offset=0&type=0&id=${feedOne.id}&getRead=true&oldestFirst=false`,
+		);
+		await record(
+			'news',
+			'items.list.short',
+			'GET',
+			`${NEWS_API}/items?batchSize=10&offset=0&type=0&id=${feedOne.id}&getRead=true&oldestFirst=false`,
+		);
+
+		for (const action of ['read', 'unread', 'star', 'unstar'] as const) {
+			await record(
+				'news',
+				`item.${action}`,
+				'POST',
+				`${NEWS_API}/items/${itemIds[0]}/${action}`,
+			);
+		}
+		for (const action of ['read', 'unread', 'star', 'unstar'] as const) {
+			await record('news', `items.${action}`, 'POST', `${NEWS_API}/items/${action}/multiple`, {
+				body: { itemIds: itemIds.slice(1, 3) },
+			});
+		}
+
+		await record(
+			'news',
+			'feed.favicon',
+			'GET',
+			`${NEWS_API}/favicon/${feedUrlHash(feedOne.url)}`,
+			{ extension: 'bin', requireImage: true },
+		);
+
+		await record('news', 'feed.delete', 'DELETE', `${NEWS_API}/feeds/${feedTwo.id}`);
+		await record('news', 'folder.delete', 'DELETE', `${NEWS_API}/folders/${folderTwoId}`);
+		await record('news', 'folder.rename', 'PUT', `${NEWS_API}/folders/${folderOneId}`, {
+			body: { name: `E2E News Folder One renamed ${RUN_ID}` },
+		});
+
+		await callJson('DELETE', `${NEWS_API}/feeds/${feedOne.id}`);
+		await callJson('DELETE', `${NEWS_API}/folders/${folderOneId}`);
 	});
 });
