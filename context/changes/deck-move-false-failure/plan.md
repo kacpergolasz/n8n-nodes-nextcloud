@@ -345,5 +345,5 @@ None: the live run is automated in CI (Docker is not available to the agent loca
 #### Automated
 
 - [x] 2.1 Unit tests, lint, safety lint and build still pass — 7d105ad
-- [x] 2.2 e2e suite passes in CI (`e2e` workflow, label `e2e`)
-- [x] 2.3 CI `ci.yml` and `change-checks` jobs green on the phase PR
+- [x] 2.2 e2e suite passes in CI (`e2e` workflow, label `e2e`) — 1958766
+- [x] 2.3 CI `ci.yml` and `change-checks` jobs green on the phase PR — 1958766
