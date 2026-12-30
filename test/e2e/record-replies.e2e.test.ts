@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { inject } from 'vitest';
 
 import { authenticatedRawRequest } from './http';
+import { ensureApp } from './nextcloud';
 import { ADMIN } from './oauth2';
 
 /**
@@ -123,10 +124,30 @@ describeRecord('record raw Nextcloud replies', () => {
 		nextcloudVersion = await fetchNextcloudVersion();
 	});
 
+	async function waitForDeck(): Promise<DeckBoardLike[]> {
+		ensureApp('deck');
+		for (let attempt = 0; attempt < 30; attempt += 1) {
+			const reply = await authenticatedRawRequest(
+				nextcloudUrl,
+				AUTH_HEADER,
+				'GET',
+				`${DECK_API}/boards`,
+			);
+			if (reply.status === 200) {
+				return JSON.parse(reply.text) as DeckBoardLike[];
+			}
+			if (reply.status !== 404) {
+				throw new Error(`GET ${DECK_API}/boards -> ${reply.status}: ${reply.text.slice(0, 300)}`);
+			}
+			await new Promise((resolve) => setTimeout(resolve, 1000));
+		}
+		throw new Error(`Deck API did not become ready: GET ${DECK_API}/boards still 404`);
+	}
+
 	it('records Deck replies', async () => {
 		// Empty active boards list. Deck keeps a soft-deleted welcome board in GET /boards,
 		// so the raw reply still has a deletedAt row; the node filters it to an empty list.
-		const existingBoards = await callJson<DeckBoardLike[]>('GET', `${DECK_API}/boards`);
+		const existingBoards = await waitForDeck();
 		for (const board of existingBoards.filter((candidate) => !candidate.deletedAt)) {
 			await callJson('DELETE', `${DECK_API}/boards/${board.id}`);
 		}
