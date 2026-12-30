@@ -1,10 +1,10 @@
 ---
 change_id: ics-date-time-correctness-ics-date-duration-value
 title: ICS date/time correctness · ICS date/duration value class
-status: impl_reviewed
+status: archived
 created: 2026-12-23
-updated: 2026-12-29
-archived_at: null
+updated: 2026-12-30
+archived_at: 2026-12-30T11:05:10Z
 ---
 
 ## Notes
