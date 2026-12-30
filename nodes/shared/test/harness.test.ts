@@ -30,6 +30,32 @@ describe('executeHarness strictness', () => {
 		);
 	});
 
+	it('fails when continueOnFail swallows an extra request or unknown parameter', async () => {
+		const extraRequest = fakeNode(async function () {
+			try {
+				await this.helpers.httpRequestWithAuthentication.call(this, 'nextcloudApi', {
+					method: 'GET',
+					url: 'https://cloud.example.com/extra',
+				} as never);
+			} catch {
+				// swallowed, as a node with continueOnFail does
+			}
+			return [[]];
+		});
+		const unknownParameter = fakeNode(async function () {
+			try {
+				this.getNodeParameter('title', 0);
+			} catch {
+				// swallowed, as a node with continueOnFail does
+			}
+			return [[]];
+		});
+		const input = { items: [{ params: {} }], replies: [], continueOnFail: true };
+
+		await expect(runExecute(extraRequest, input)).rejects.toThrow(/Unexpected HTTP request/);
+		await expect(runExecute(unknownParameter, input)).rejects.toThrow(/Unknown parameter "title"/);
+	});
+
 	it('fails when a queued reply is left unconsumed', async () => {
 		const node = fakeNode(async function () {
 			return [[]];

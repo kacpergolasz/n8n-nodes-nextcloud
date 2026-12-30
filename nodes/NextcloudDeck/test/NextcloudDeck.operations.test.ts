@@ -225,17 +225,22 @@ describe('NextcloudDeck operations through execute', () => {
 				{
 					params: { resource: 'board', operation: 'getAll', returnAll: true, limit: 1 },
 				},
+				{
+					params: { resource: 'board', operation: 'getAll', returnAll: false, limit: 2 },
+				},
 			],
-			replies: [boardsList, boardsList],
+			replies: [boardsList, boardsList, boardsList],
 		});
 
-		expect(requests).toHaveLength(2);
+		expect(requests).toHaveLength(3);
+		expectRequest(requests[2], { method: 'GET', url: `${API}/boards` });
 		expectRequest(requests[0], { method: 'GET', url: `${API}/boards` });
 		expectRequest(requests[1], { method: 'GET', url: `${API}/boards` });
 		const parsedActiveBoards = activeBoards.map((board) => deckBoardSchema.parse(board));
 		expect(output[0]).toEqual([
 			{ json: parsedActiveBoards[0], pairedItem: { item: 0 } },
 			...parsedActiveBoards.map((board) => ({ json: board, pairedItem: { item: 1 } })),
+			...parsedActiveBoards.slice(0, 2).map((board) => ({ json: board, pairedItem: { item: 2 } })),
 		]);
 	});
 
@@ -262,11 +267,35 @@ describe('NextcloudDeck operations through execute', () => {
 						additionalFields: { archived: true },
 					},
 				},
+				{
+					params: {
+						resource: 'board',
+						operation: 'update',
+						board: locator(boardOne.id),
+						title: '',
+						hexColor: '',
+						additionalFields: {},
+					},
+				},
 			],
-			replies: [boardGet, boardUpdateRaw, boardGet, boardUpdateRaw],
+			replies: [
+				boardGet,
+				boardUpdateRaw,
+				boardGet,
+				boardUpdateRaw,
+				// The recorded board is not archived; override so "keep current" is observable.
+				{ ...boardGet, archived: true },
+				boardUpdateRaw,
+			],
 		});
 
-		expect(requests).toHaveLength(4);
+		expect(requests).toHaveLength(6);
+		expectRequest(requests[4], { method: 'GET', url: `${API}/boards/${boardOne.id}` });
+		expectRequest(requests[5], {
+			method: 'PUT',
+			url: `${API}/boards/${boardOne.id}`,
+			body: { title: boardGet.title, color: boardGet.color, archived: true },
+		});
 		expectRequest(requests[0], { method: 'GET', url: `${API}/boards/${boardOne.id}` });
 		expectRequest(requests[1], {
 			method: 'PUT',
@@ -290,6 +319,7 @@ describe('NextcloudDeck operations through execute', () => {
 		expect(expectedOutput(output[0])).toEqual([
 			{ json: parsedBoardUpdate, pairedItem: { item: 0 } },
 			{ json: parsedBoardUpdate, pairedItem: { item: 1 } },
+			{ json: parsedBoardUpdate, pairedItem: { item: 2 } },
 		]);
 	});
 
@@ -384,11 +414,24 @@ describe('NextcloudDeck operations through execute', () => {
 						limit: 1,
 					},
 				},
+				{
+					params: {
+						resource: 'stack',
+						operation: 'getAll',
+						board: locator(boardOne.id),
+						returnAll: false,
+						limit: 2,
+					},
+				},
 			],
-			replies: [stacksList, stacksList],
+			replies: [stacksList, stacksList, stacksList],
 		});
 
-		expect(requests).toHaveLength(2);
+		expect(requests).toHaveLength(3);
+		expectRequest(requests[2], {
+			method: 'GET',
+			url: `${API}/boards/${boardOne.id}/stacks`,
+		});
 		expectRequest(requests[0], {
 			method: 'GET',
 			url: `${API}/boards/${boardOne.id}/stacks`,
@@ -400,6 +443,7 @@ describe('NextcloudDeck operations through execute', () => {
 		expect(output[0]).toEqual([
 			{ json: parsedStacks[0], pairedItem: { item: 0 } },
 			...parsedStacks.map((stack) => ({ json: stack, pairedItem: { item: 1 } })),
+			...parsedStacks.slice(0, 2).map((stack) => ({ json: stack, pairedItem: { item: 2 } })),
 		]);
 	});
 
@@ -427,7 +471,7 @@ describe('NextcloudDeck operations through execute', () => {
 						stack: locator(stackTwo.id),
 						title: 'Created Card One',
 						description: '',
-						dueDate: '',
+						dueDate: '2026-03-04T05:06:07+01:00',
 						type: 'plain',
 						order: 2,
 					},
@@ -455,7 +499,7 @@ describe('NextcloudDeck operations through execute', () => {
 				title: 'Created Card One',
 				type: 'plain',
 				order: 2,
-				duedate: null,
+				duedate: '2026-03-04T04:06:07.000Z',
 			},
 		});
 		expect(expectedOutput(output[0])).toEqual([
@@ -532,11 +576,25 @@ describe('NextcloudDeck operations through execute', () => {
 						limit: 1,
 					},
 				},
+				{
+					params: {
+						resource: 'card',
+						operation: 'getAll',
+						board: locator(boardOne.id),
+						stackFilter: locator(stackTwo.id),
+						returnAll: true,
+						limit: 10,
+					},
+				},
 			],
-			replies: [stacksList, stacksList],
+			replies: [stacksList, stacksList, stacksList],
 		});
 
-		expect(requests).toHaveLength(2);
+		expect(requests).toHaveLength(3);
+		expectRequest(requests[2], {
+			method: 'GET',
+			url: `${API}/boards/${boardOne.id}/stacks`,
+		});
 		expectRequest(requests[0], {
 			method: 'GET',
 			url: `${API}/boards/${boardOne.id}/stacks`,
@@ -552,10 +610,16 @@ describe('NextcloudDeck operations through execute', () => {
 		expect(output[0]).toEqual([
 			...parsedStackOneCards.map((card) => ({ json: card, pairedItem: { item: 0 } })),
 			{ json: parsedAllCards[0], pairedItem: { item: 1 } },
+			...parsedStacks
+				.filter((stack) => stack.id === stackTwo.id)
+				.flatMap((stack) => stack.cards)
+				.map((card) => ({ json: card, pairedItem: { item: 2 } })),
 		]);
 	});
 
 	it('card update GETs stacks and card then PUTs the full whitelist body', async () => {
+		// The recorded card has no due date; override so keeping and clearing it are observable.
+		const dueCard = { ...cardGet, duedate: '2026-05-01T10:00:00+00:00' };
 		const { output, requests } = await runExecute(node, {
 			items: [
 				{
@@ -576,17 +640,39 @@ describe('NextcloudDeck operations through execute', () => {
 						operation: 'update',
 						board: locator(boardTwo.id),
 						cardId: String(cardTwo.id),
-						title: 'Updated Card One',
+						title: '',
 						description: 'Updated description',
 						dueDate: '',
 						additionalFields: { clearDueDate: true },
 					},
 				},
+				{
+					params: {
+						resource: 'card',
+						operation: 'update',
+						board: locator(boardOne.id),
+						cardId: String(cardOne.id),
+						title: 'Updated Card Two',
+						description: '',
+						dueDate: '2026-03-04T05:06:07+01:00',
+						additionalFields: {},
+					},
+				},
 			],
-			replies: [stacksList, cardGet, cardUpdateRaw, stacksList, cardGet, cardUpdateRaw],
+			replies: [
+				stacksList,
+				dueCard,
+				cardUpdateRaw,
+				stacksList,
+				dueCard,
+				cardUpdateRaw,
+				stacksList,
+				dueCard,
+				cardUpdateRaw,
+			],
 		});
 
-		expect(requests).toHaveLength(6);
+		expect(requests).toHaveLength(9);
 		const stackOneId = stackIdForCard(cardOne.id);
 		const stackTwoId = stackIdForCard(cardTwo.id);
 		expectRequest(requests[0], {
@@ -606,7 +692,7 @@ describe('NextcloudDeck operations through execute', () => {
 				type: cardGet.type ?? 'plain',
 				owner: ownerUid(cardGet),
 				order: cardGet.order ?? 0,
-				duedate: cardGet.duedate ?? null,
+				duedate: dueCard.duedate,
 			},
 		});
 		expectRequest(requests[3], {
@@ -621,7 +707,7 @@ describe('NextcloudDeck operations through execute', () => {
 			method: 'PUT',
 			url: `${API}/boards/${boardTwo.id}/stacks/${stackTwoId}/cards/${cardTwo.id}`,
 			body: {
-				title: 'Updated Card One',
+				title: cardGet.title,
 				description: 'Updated description',
 				type: cardGet.type ?? 'plain',
 				owner: ownerUid(cardGet),
@@ -629,9 +715,30 @@ describe('NextcloudDeck operations through execute', () => {
 				duedate: null,
 			},
 		});
+		expectRequest(requests[6], {
+			method: 'GET',
+			url: `${API}/boards/${boardOne.id}/stacks`,
+		});
+		expectRequest(requests[7], {
+			method: 'GET',
+			url: `${API}/boards/${boardOne.id}/stacks/${stackOneId}/cards/${cardOne.id}`,
+		});
+		expectRequest(requests[8], {
+			method: 'PUT',
+			url: `${API}/boards/${boardOne.id}/stacks/${stackOneId}/cards/${cardOne.id}`,
+			body: {
+				title: 'Updated Card Two',
+				description: cardGet.description ?? '',
+				type: cardGet.type ?? 'plain',
+				owner: ownerUid(cardGet),
+				order: cardGet.order ?? 0,
+				duedate: '2026-03-04T04:06:07.000Z',
+			},
+		});
 		expect(expectedOutput(output[0])).toEqual([
 			{ json: parsedCardUpdate, pairedItem: { item: 0 } },
 			{ json: parsedCardUpdate, pairedItem: { item: 1 } },
+			{ json: parsedCardUpdate, pairedItem: { item: 2 } },
 		]);
 	});
 
@@ -678,6 +785,75 @@ describe('NextcloudDeck operations through execute', () => {
 		expect(output[0]).toEqual([
 			{ json: { id: String(cardOne.id), deleted: true }, pairedItem: { item: 0 } },
 			{ json: { id: String(cardTwo.id), deleted: true }, pairedItem: { item: 1 } },
+		]);
+	});
+
+	// Runs while #118 is open: the node rejects the reply, so only the requests and item pairing
+	// are asserted here. The output shape is in the skipped #118 case below.
+	it('card move PUTs reorder to the destination stack for each item', async () => {
+		const { output, requests } = await runExecute(node, {
+			items: [
+				{
+					params: {
+						resource: 'card',
+						operation: 'move',
+						board: locator(boardOne.id),
+						cardId: String(cardOne.id),
+						toStack: locator(stackTwo.id),
+						order: 0,
+					},
+				},
+				{
+					params: {
+						resource: 'card',
+						operation: 'move',
+						board: locator(boardTwo.id),
+						cardId: String(cardTwo.id),
+						toStack: locator(stackOne.id),
+						order: 2,
+					},
+				},
+			],
+			replies: [cardReorder, cardReorder],
+			continueOnFail: true,
+		});
+
+		expect(requests).toHaveLength(2);
+		expectRequest(requests[0], {
+			method: 'PUT',
+			url: `${API}/boards/${boardOne.id}/stacks/${stackTwo.id}/cards/${cardOne.id}/reorder`,
+			body: { order: 0, stackId: stackTwo.id },
+		});
+		expectRequest(requests[1], {
+			method: 'PUT',
+			url: `${API}/boards/${boardTwo.id}/stacks/${stackOne.id}/cards/${cardTwo.id}/reorder`,
+			body: { order: 2, stackId: stackOne.id },
+		});
+		expect(output[0].map((item) => item.pairedItem)).toEqual([{ item: 0 }, { item: 1 }]);
+	});
+
+	it('reads resource and operation for each item', async () => {
+		const { output, requests } = await runExecute(node, {
+			items: [
+				{ params: { resource: 'board', operation: 'get', board: locator(boardOne.id) } },
+				{
+					params: {
+						resource: 'stack',
+						operation: 'getAll',
+						board: locator(boardTwo.id),
+						returnAll: true,
+					},
+				},
+			],
+			replies: [boardGet, stacksList],
+		});
+
+		expect(requests).toHaveLength(2);
+		expectRequest(requests[0], { method: 'GET', url: `${API}/boards/${boardOne.id}` });
+		expectRequest(requests[1], { method: 'GET', url: `${API}/boards/${boardTwo.id}/stacks` });
+		expect(output[0]).toEqual([
+			{ json: parsedBoardGet, pairedItem: { item: 0 } },
+			...parsedStacks.map((stack) => ({ json: stack, pairedItem: { item: 1 } })),
 		]);
 	});
 

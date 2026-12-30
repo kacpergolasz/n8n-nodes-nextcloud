@@ -49,6 +49,14 @@ export interface RecordedBinaryCall {
 
 interface QueueState {
 	next: number;
+	violations: Error[];
+}
+
+/** Remembered as well as thrown: a node with `continueOnFail` would swallow the throw. */
+function violation(state: QueueState, message: string): Error {
+	const error = new Error(message);
+	state.violations.push(error);
+	return error;
 }
 
 function createRequestHandler(
@@ -62,7 +70,8 @@ function createRequestHandler(
 		options: IHttpRequestOptions,
 	): Promise<unknown> {
 		if (state.next >= replies.length) {
-			throw new Error(
+			throw violation(
+				state,
 				`Unexpected HTTP request ${String(options.method)} ${String(options.url)}: ` +
 					`no queued reply left (queued ${replies.length}).`,
 			);
@@ -83,7 +92,10 @@ function createRequestHandler(
 	};
 }
 
-function assertAllRepliesConsumed(replies: FakeReply[], state: QueueState): void {
+function assertStrictRun(replies: FakeReply[], state: QueueState): void {
+	if (state.violations.length > 0) {
+		throw state.violations[0];
+	}
 	if (state.next < replies.length) {
 		throw new Error(`Unconsumed HTTP replies: queued ${replies.length}, used ${state.next}.`);
 	}
@@ -184,7 +196,7 @@ function createExecuteContext(
 			if (arguments.length >= 3) {
 				return defaultValue;
 			}
-			throw new Error(`Unknown parameter "${name}" for item ${itemIndex}`);
+			throw violation(state, `Unknown parameter "${name}" for item ${itemIndex}`);
 		}
 		return unwrapExtractedValue(item.params[name], options);
 	}
@@ -228,7 +240,7 @@ function createPollContext(
 		if (fallback !== undefined) {
 			return fallback;
 		}
-		throw new Error(`Unknown parameter "${name}" for poll`);
+		throw violation(state, `Unknown parameter "${name}" for poll`);
 	}
 
 	return {
@@ -254,10 +266,10 @@ export async function runExecute(
 	}
 	const requests: RecordedRequest[] = [];
 	const binaryCalls: RecordedBinaryCall[] = [];
-	const state: QueueState = { next: 0 };
+	const state: QueueState = { next: 0, violations: [] };
 	const context = createExecuteContext(node, input, requests, binaryCalls, state);
 	const output = await node.execute.call(context as unknown as IExecuteFunctions);
-	assertAllRepliesConsumed(input.replies, state);
+	assertStrictRun(input.replies, state);
 	return { output, requests, binaryCalls };
 }
 
@@ -274,10 +286,10 @@ export async function runPoll(
 	}
 	const requests: RecordedRequest[] = [];
 	const binaryCalls: RecordedBinaryCall[] = [];
-	const state: QueueState = { next: 0 };
+	const state: QueueState = { next: 0, violations: [] };
 	const context = createPollContext(node, input, requests, binaryCalls, state);
 	const output = await node.poll.call(context as unknown as IPollFunctions);
-	assertAllRepliesConsumed(input.replies, state);
+	assertStrictRun(input.replies, state);
 	return { output, requests, staticData: input.staticData ?? context.getWorkflowStaticData() };
 }
 
@@ -287,7 +299,7 @@ export async function runListSearch<Result>(
 ): Promise<{ result: Result; requests: RecordedRequest[] }> {
 	const requests: RecordedRequest[] = [];
 	const binaryCalls: RecordedBinaryCall[] = [];
-	const state: QueueState = { next: 0 };
+	const state: QueueState = { next: 0, violations: [] };
 	const currentParams = input.currentParams ?? {};
 	const helpers = createHelpers(input.replies, requests, binaryCalls, state, {
 		items: [],
@@ -301,7 +313,7 @@ export async function runListSearch<Result>(
 		if (name in currentParams) {
 			return currentParams[name];
 		}
-		throw new Error(`Unknown parameter "${name}" in listSearch`);
+		throw violation(state, `Unknown parameter "${name}" in listSearch`);
 	}
 
 	const context = {
@@ -324,7 +336,7 @@ export async function runListSearch<Result>(
 	};
 
 	const result = await fn.call(context as unknown as ILoadOptionsFunctions);
-	assertAllRepliesConsumed(input.replies, state);
+	assertStrictRun(input.replies, state);
 	return { result, requests };
 }
 
