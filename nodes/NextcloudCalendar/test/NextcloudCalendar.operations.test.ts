@@ -187,6 +187,24 @@ function expectedTzidOutput(calendarId: string, itemIndex: number) {
 	};
 }
 
+/** More events than the recorded two: one a day from 1 August 2030, ids `day-1` onwards. */
+function dailyEventsXml(count: number): string {
+	const responses = Array.from({ length: count }, (_, index) => {
+		const day = String(index + 1).padStart(2, '0');
+		return `<d:response><d:href>${CALENDAR_HOME_PATH}personal/day-${index + 1}.ics</d:href><d:propstat><d:prop><cal:calendar-data>BEGIN:VCALENDAR
+BEGIN:VEVENT
+DTSTART:203008${day}T100000Z
+END:VEVENT
+END:VCALENDAR
+</cal:calendar-data></d:prop></d:propstat></d:response>`;
+	});
+	return `<d:multistatus xmlns:d="DAV:" xmlns:cal="urn:ietf:params:xml:ns:caldav">${responses.join('')}</d:multistatus>`;
+}
+
+function dayIds(from: number, to: number): string[] {
+	return Array.from({ length: to - from + 1 }, (_, index) => `day-${from + index}`);
+}
+
 describe('NextcloudCalendar operations through execute', () => {
 	const node = new NextcloudCalendar();
 
@@ -646,6 +664,79 @@ describe('NextcloudCalendar operations through execute', () => {
 		]);
 	});
 
+	it('event get many applies Return All, Limit after the filter, one-sided and Date bounds', async () => {
+		const day = (dayOfMonth: number) => `2030-08-${String(dayOfMonth).padStart(2, '0')}T10:00:00Z`;
+		const cases = [
+			{ filters: { returnAll: true }, expected: dayIds(1, 12) },
+			{ filters: { returnAll: false, limit: 3 }, expected: dayIds(1, 3) },
+			{ filters: { returnAll: false, limit: 2, after: day(4) }, expected: dayIds(4, 5) },
+			{ filters: { returnAll: true, after: day(11) }, expected: dayIds(11, 12) },
+			{ filters: { returnAll: true, before: day(2) }, expected: dayIds(1, 2) },
+			// n8n dateTime expressions can hand the node Date objects.
+			{
+				filters: { returnAll: true, after: new Date(day(5)), before: new Date(day(6)) },
+				expected: dayIds(5, 6),
+			},
+		];
+
+		const { output } = await runExecute(node, {
+			items: cases.map(({ filters }) => ({
+				params: {
+					resource: 'event',
+					operation: 'getAll',
+					calendar: locator('personal'),
+					...filters,
+				},
+			})),
+			replies: cases.map(() => dailyEventsXml(12)),
+		});
+
+		cases.forEach(({ expected }, itemIndex) => {
+			const ids = output[0]
+				.filter((item) => (item.pairedItem as { item: number }).item === itemIndex)
+				.map((item) => item.json.eventId);
+			expect(ids).toEqual(expected);
+		});
+	});
+
+	it('event update sends a changed description and location', async () => {
+		const { requests } = await runExecute(node, {
+			items: [
+				{
+					params: {
+						resource: 'event',
+						operation: 'update',
+						calendar: locator('personal'),
+						eventId: EVENT_ID,
+						updateFields: { description: 'New agenda', location: 'Room B' },
+					},
+				},
+			],
+			replies: [eventGetIcs, eventUpdateReply],
+		});
+
+		expect(requests[1].body).toContain('\r\nDESCRIPTION:New agenda\r\n');
+		expect(requests[1].body).toContain('\r\nLOCATION:Room B\r\n');
+	});
+
+	it('event delete encodes the event id into a single path segment', async () => {
+		const { requests } = await runExecute(node, {
+			items: [
+				{
+					params: {
+						resource: 'event',
+						operation: 'delete',
+						calendar: locator('personal'),
+						eventId: '../a b#c?d',
+					},
+				},
+			],
+			replies: [eventDeleteReply],
+		});
+
+		expect(requests[0].url).toBe(`${calendarUrl('personal')}..%2Fa%20b%23c%3Fd.ics`);
+	});
+
 	// TODO(#121): unskip when #121 is fixed — Get Many reads DTSTART from VTIMEZONE / wall time as UTC, dropping the TZID event and returning nothing.
 	it.skip('event get many filters a TZID event by its real start instant (#121)', async () => {
 		const { output, requests } = await runExecute(node, {
@@ -744,6 +835,87 @@ describe('NextcloudCalendar refused operations through execute', () => {
 			{ json: { error: expect.any(String), statusCode: 403 }, pairedItem: { item: 0 } },
 		]);
 	});
+	const deleteItem = (eventId: string) => ({
+		params: { resource: 'event', operation: 'delete', calendar: locator('personal'), eventId },
+	});
+
+	it('update fails when the PUT is refused after a successful GET', async () => {
+		const items = [
+			{
+				params: {
+					resource: 'event',
+					operation: 'update',
+					calendar: locator('personal'),
+					eventId: EVENT_ID,
+					updateFields: { summary: 'Refused write' },
+				},
+			},
+		];
+		const replies = [eventGetIcs, httpError(412)];
+
+		await expect(runExecute(node, { items, replies })).rejects.toMatchObject({
+			name: 'NodeApiError',
+			httpCode: '412',
+		});
+
+		const { output } = await runExecute(node, { items, replies, continueOnFail: true });
+		expect(output[0]).toEqual([
+			{ json: { error: expect.any(String), statusCode: 412 }, pairedItem: { item: 0 } },
+		]);
+	});
+
+	it('continueOnFail keeps going after a refused item and pairs the error with it', async () => {
+		const { output } = await runExecute(node, {
+			items: [deleteItem('first'), deleteItem('refused'), deleteItem('last')],
+			replies: [eventDeleteReply, httpError(403), eventDeleteReply],
+			continueOnFail: true,
+		});
+
+		expect(output[0]).toMatchObject([
+			{ json: { eventId: 'first', deleted: true }, pairedItem: { item: 0 } },
+			{ json: { statusCode: 403 }, pairedItem: { item: 1 } },
+			{ json: { eventId: 'last', deleted: true }, pairedItem: { item: 2 } },
+		]);
+	});
+
+	it('a 404 is reported as Event not found', async () => {
+		const { output } = await runExecute(node, {
+			items: [deleteItem(EVENT_ID)],
+			replies: [httpError(404)],
+			continueOnFail: true,
+		});
+
+		expect(output[0][0].json).toEqual({ error: 'Event not found (404)', statusCode: 404 });
+	});
+
+	it('get fails on an empty reply', async () => {
+		await expect(
+			runExecute(node, {
+				items: [
+					{
+						params: {
+							resource: 'event',
+							operation: 'get',
+							calendar: locator('personal'),
+							eventId: EVENT_ID,
+						},
+					},
+				],
+				replies: [''],
+			}),
+		).rejects.toThrow('ICS response');
+	});
+
+	it('keeps the app password out of a refused operation error', async () => {
+		const { output } = await runExecute(node, {
+			items: [deleteItem(EVENT_ID)],
+			replies: [new Error('refused for admin:test-app-password')],
+			continueOnFail: true,
+		});
+
+		expect(output[0][0].json.error).toContain('refused for');
+		expect(output[0][0].json.error).not.toContain('test-app-password');
+	});
 });
 
 describe('NextcloudCalendar picker through listSearch', () => {
@@ -769,5 +941,18 @@ describe('NextcloudCalendar picker through listSearch', () => {
 		await expect(
 			runListSearch(getCalendars, { replies: [httpError(403)], currentParams: {} }),
 		).rejects.toMatchObject({ name: 'NodeApiError' });
+	});
+	it('getCalendars keeps the app password out of its error', async () => {
+		const error: unknown = await runListSearch(getCalendars, {
+			replies: [new Error('refused for admin:test-app-password')],
+			currentParams: {},
+		}).then(
+			() => undefined,
+			(rejection: unknown) => rejection,
+		);
+
+		const { message } = error as Error;
+		expect(message).toContain('refused for');
+		expect(message).not.toContain('test-app-password');
 	});
 });
