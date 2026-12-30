@@ -1,0 +1,4 @@
+# request: MOVE /remote.php/dav/files/admin/Subfolder%20Copy
+# status: 201
+# nextcloud: 35.0.4
+# ---

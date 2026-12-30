@@ -1,0 +1,4 @@
+# request: DELETE /remote.php/dav/files/admin/Subfolder%20Moved
+# status: 204
+# nextcloud: 35.0.4
+# ---

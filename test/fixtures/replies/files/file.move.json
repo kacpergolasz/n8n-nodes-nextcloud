@@ -1,0 +1,4 @@
+# request: MOVE /remote.php/dav/files/admin/copied.pdf
+# status: 201
+# nextcloud: 35.0.4
+# ---

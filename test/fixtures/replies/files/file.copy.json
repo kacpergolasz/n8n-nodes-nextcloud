@@ -1,0 +1,4 @@
+# request: COPY /remote.php/dav/files/admin/report.pdf
+# status: 201
+# nextcloud: 35.0.4
+# ---

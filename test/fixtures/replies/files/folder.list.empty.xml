@@ -1,0 +1,6 @@
+# request: PROPFIND /remote.php/dav/files/admin/Subfolder
+# status: 207
+# nextcloud: 35.0.4
+# ---
+<?xml version="1.0"?>
+<d:multistatus xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns"><d:response><d:href>/remote.php/dav/files/admin/Subfolder/</d:href><d:propstat><d:prop><d:getetag>&quot;6b35158cb6d80&quot;</d:getetag><d:getlastmodified>Wed, 30 Dec 2026 14:30:36 GMT</d:getlastmodified><d:resourcetype><d:collection/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat><d:propstat><d:prop><d:getcontenttype/><d:getcontentlength/></d:prop><d:status>HTTP/1.1 404 Not Found</d:status></d:propstat></d:response></d:multistatus>
