@@ -3,9 +3,9 @@
 
 - **Plan**: `context/changes/deck-move-false-failure/plan.md`
 - **Mode**: Deep
-- **Date**: 2026-12-23
-- **Verdict**: SOUND
-- **Findings**: 0 critical, 3 warnings, 1 observation
+- **Date**: 2026-12-30 (rerun with the design-pattern skills; replaces the 2026-12-23 review)
+- **Verdict**: SOUND (after fixes)
+- **Findings**: 1 critical, 1 warning, 0 observations
 
 ## Verdicts
 
@@ -15,52 +15,36 @@
 | Lean Execution | PASS |
 | Architectural Fitness | PASS |
 | Blind Spots | WARNING |
-| Plan Completeness | WARNING |
+| Plan Completeness | FAIL → PASS after F1 |
 
 ## Grounding
 
-8/8 paths ✓ (`apiResult.ts`, `apiResult.test.ts`, `DeckCard.repository.ts`, `DeckCard.repository.test.ts`, `openapi.md`, `action-responses.e2e.test.ts`, e2e `README.md`, `authWiring.test.ts`), symbols ✓ (`parseEmpty`, `emptyResponseSchema`, `reorderCard`, `cardMove`, `liveCard`, client `'' → undefined` in `deck.client.ts:211`, `news.client.ts:227`, `files.client.ts:250`), brief↔plan ✓, Progress↔Phase ✓.
+8/8 paths ✓, symbols ✓ (`parseEmpty` `apiResult.ts:48`, `parseWith` `:33`, import `DeckCard.repository.ts:13`, client `'' → undefined` at `deck.client.ts:211` / `news.client.ts:227` / `files.client.ts:250`, `setupOAuth2Suite` in `action-responses.e2e.test.ts:121`), brief↔plan ✓ (Design pattern row first, phases and decisions match).
 
-Verification (inline): no test outside `nodes/shared/test/apiResult.test.ts` depends on `parseEmpty` rejecting arrays; the only non-client caller (`FilesShare.repository.ts:322`) passes an unwrapped OCS `data`. Upstream Deck reply shapes confirmed from `CardApiController`, `BoardApiController`, `StackApiController`, `CardService`, `BoardService`, `AssignmentService`, `StackService`.
+Base: rebased from `main` @ 2ee1820 onto `main` @ 268efb9. None of the plan's source files changed on `main`. The e2e harness now shares one n8n login (`b0dfcf8`), and a new `change-checks` workflow was added. The plan now covers both.
+
+Design pattern check: `none` inside the existing Repository pattern fits `design-patterns.md` "How to choose" 1–2. The bug is one rule in the shared helper. A per-operation schema or a wrapper would be the over-built option. D1–D4 are facts someone can point at. D2–D4 have Automated Verification bullets and Progress rows (1.6–1.8), and D1 is checked in the review.
+
+Blast radius (verified inline): `parseEmpty` has 40 call sites across Deck, News and Files. No test outside `nodes/shared/test/apiResult.test.ts` depends on it rejecting arrays. Previous review findings (raw-body normalisation, node-run fixture, `e2e` label) are still reflected in Phase 2.
 
 ## Findings
 
-### F1 — e2e feeds raw bodies to `parseEmpty` unlike the clients do
+### F1 — Manual "None" bullets have no Progress rows
+
+- **Severity**: ❌ CRITICAL
+- **Impact**: 🏃 LOW — quick decision; fix is obvious and narrowly scoped
+- **Dimension**: Plan Completeness
+- **Location**: Phase 1 and Phase 2, Manual Verification
+- **Detail**: Each phase listed `- None — …` as a Success Criteria bullet with no matching `#### Manual` row in `## Progress`. That breaks the Progress↔Phase contract that `/10x-implement` parses. The 2026-12-23 review missed it.
+- **Fix**: Turn the "None" lines into prose (no bullet). No Progress rows are needed.
+- **Decision**: FIXED
+
+### F2 — New `change-checks` CI job not in the success criteria
 
 - **Severity**: ⚠️ WARNING
 - **Impact**: 🏃 LOW — quick decision; fix is obvious and narrowly scoped
 - **Dimension**: Blind Spots
-- **Location**: Phase 2 — Raw Deck replies + helper assertion
-- **Detail**: The e2e `raw()` helper keeps an empty body as `''` and the share-delete reply as the full OCS envelope, while the production clients map `''` → `undefined` and `FilesShare` unwraps `data`. Asserting `parseEmpty(raw.body)` would fail on a string the node never sees (or pass on a shape it never sees) — not the production path (Q1).
-- **Fix**: Normalise each raw body the way the clients do (one helper in the test) before calling `parseEmpty`; plan text updated.
+- **Location**: Phase 1 and Phase 2, Automated Verification
+- **Detail**: `main` now runs `.github/workflows/change-checks.yml` on every PR (secrets, code scan, "tests that would also pass without the change"). The phases only named `ci.yml`, so a phase could be reported done with that job red (factory §4a).
+- **Fix**: Add criteria and new Progress rows 1.9 and 2.3. Existing step titles stay unchanged. The Critical Implementation Details already say the new tests must fail on the old rule.
 - **Decision**: FIXED
-
-### F2 — Node-run Deck fixture not specified
-
-- **Severity**: ⚠️ WARNING
-- **Impact**: 🏃 LOW — quick decision; fix is obvious and narrowly scoped
-- **Dimension**: Plan Completeness
-- **Location**: Phase 2 — Move through the node
-- **Detail**: The raw-HTTP section deletes its card, stack and board, so the node chain needs its own board/stacks/card; the plan named only the step, and omitted the `board` parameter Move requires.
-- **Fix**: State a separate raw-REST fixture for the node run and list the Move parameters; plan text updated.
-- **Decision**: FIXED
-
-### F3 — e2e check needs the `e2e` label and the app store
-
-- **Severity**: ⚠️ WARNING
-- **Impact**: 🏃 LOW — quick decision; fix is obvious and narrowly scoped
-- **Dimension**: Plan Completeness
-- **Location**: Phase 2 — Success Criteria
-- **Detail**: `.github/workflows/e2e.yml` runs on PRs only with the `e2e` label, and Docker is not available to the agent; without the label criterion 2.2 is silently "skipping". The README also notes Deck needs the app store reachable.
-- **Fix**: Success criterion says the implementer adds the label and reports blocked (factory §7) if Deck cannot install; plan text updated.
-- **Decision**: FIXED
-
-### F4 — String bodies on `json: false` WebDAV writes
-
-- **Severity**: 💡 OBSERVATION
-- **Impact**: 🏃 LOW — quick decision; fix is obvious and narrowly scoped
-- **Dimension**: Blind Spots
-- **Location**: Phase 1 — Shared result helper
-- **Detail**: Files WebDAV writes use `json: false`; a server that returns a non-empty text body on 201/204 would still fail as "not JSON". Nextcloud sends empty bodies there and the client maps `''` → `undefined`, so no case is known.
-- **Fix**: None now.
-- **Decision**: SKIPPED — no known server sends such a body; no rule requires guarding a hypothetical.

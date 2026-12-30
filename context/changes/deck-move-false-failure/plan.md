@@ -217,10 +217,11 @@ sentence that the node discards this reply and treats any JSON body as success.
 - D2: `parseEmpty` accepts a non-empty card list (fails on the old rule): `npm test`
 - D3: a string reply fails with the "not JSON, may have been applied" message without the body: `npm test`
 - D4: Card → Move with a card-list reply returns `moved: true` and sends one PUT: `npm test`
+- CI `change-checks` job green on the phase PR (no changed test that passes without the change)
 
 #### Manual Verification:
 
-- None — the reply shape is proven live in Phase 2 instead of by hand.
+None: the reply shape is proven live in Phase 2 instead of by hand.
 
 **Implementation Note**: Phase 1 alone fixes the bug; Phase 2 adds the live proof.
 
@@ -283,10 +284,11 @@ server')`.
   runs only when the PR carries the `e2e` label, so the implementer adds it (`gh pr edit <pr>
   --add-label e2e`); if the app store is unreachable and Deck cannot install, report blocked
   per factory §7 rather than dropping the check.
+- CI `ci.yml` and `change-checks` jobs green on the phase PR
 
 #### Manual Verification:
 
-- None — the live run is automated in CI (Docker is not available to the agent locally).
+None: the live run is automated in CI (Docker is not available to the agent locally).
 
 ---
 
@@ -336,6 +338,7 @@ server')`.
 - [ ] 1.6 D2: `parseEmpty` accepts a non-empty card list (fails on the old rule)
 - [ ] 1.7 D3: a string reply fails with the "not JSON, may have been applied" message without the body
 - [ ] 1.8 D4: Card → Move with a card-list reply returns `moved: true` and sends one PUT
+- [ ] 1.9 CI `change-checks` job green on the phase PR
 
 ### Phase 2: Live e2e coverage for Move and Deck writes
 
@@ -343,3 +346,4 @@ server')`.
 
 - [ ] 2.1 Unit tests, lint, safety lint and build still pass
 - [ ] 2.2 e2e suite passes in CI (`e2e` workflow, label `e2e`)
+- [ ] 2.3 CI `ci.yml` and `change-checks` jobs green on the phase PR
