@@ -52,7 +52,7 @@ These are live controller behaviors that the official prose understates. `API.md
 
 1. **PUT `/boards/{boardId}` is a full-object write.** `BoardApiController::update(string $title, string $color, bool $archived = false)` requires `title` and `color`. Omitted `archived` defaults to `false`, so a title-only PUT can unarchive a board. Always GET, then send `title`, `color`, and `archived` together.
 
-2. **PUT `.../cards/{cardId}/reorder` binds `stackId` from the route, not the JSON body.** Nextcloud maps `{stackId}` in the URL onto `reorder($stackId, $order)`, so a body `stackId` is ignored ([nextcloud/deck#7933](https://github.com/nextcloud/deck/issues/7933)). Put the **destination** stack id in the path. Maintainers closed that issue as “change the stack id in the URL.”
+2. **PUT `.../cards/{cardId}/reorder` binds `stackId` from the route, not the JSON body.** Nextcloud maps `{stackId}` in the URL onto `reorder($stackId, $order)`, so a body `stackId` is ignored ([nextcloud/deck#7933](https://github.com/nextcloud/deck/issues/7933)). Put the **destination** stack id in the path. Maintainers closed that issue as “change the stack id in the URL.” The endpoint answers with the list of reordered cards; the node discards that reply and treats any JSON body as success.
 
 3. **Card GET JSON is wider than the documented Card example.** `owner` is a uid string **or** a resolved user object (`Card.php` `addResolvable('owner')`). Extra keys such as `lastEditor` and `commentsCount` appear on live cards ([nextcloud/deck#4764](https://github.com/nextcloud/deck/issues/4764)). PUT `owner` must still be a string uid.
 
@@ -103,7 +103,7 @@ All REST paths are relative to the REST base URL unless marked **OCS** (relative
 | PUT | `/boards/{boardId}/stacks/{stackId}/cards/{cardId}/removeLabel` | Remove a label from a card | path: `boardId`, `stackId`, `cardId` (Integer) | `labelId` (Integer) | 200 |
 | PUT | `/boards/{boardId}/stacks/{stackId}/cards/{cardId}/assignUser` | Assign a user to a card | path: `boardId`, `stackId`, `cardId` (Integer) | `userId` (String) | 200: [CardAssignment](#entity-cardassignment) / 400: user already assigned or not part of board |
 | PUT | `/boards/{boardId}/stacks/{stackId}/cards/{cardId}/unassignUser` | Unassign a user from a card | path: `boardId`, `stackId`, `cardId` (Integer) | `userId` (String) | 200 |
-| PUT | `/boards/{boardId}/stacks/{stackId}/cards/{cardId}/reorder` | Change sorting order / move card | path: `boardId`, `stackId` (**destination** stack), `cardId` (Integer) | `order` (Integer, target position). Body `stackId` is ignored; see [Implementation notes](#implementation-notes-this-node) | 200 |
+| PUT | `/boards/{boardId}/stacks/{stackId}/cards/{cardId}/reorder` | Change sorting order / move card | path: `boardId`, `stackId` (**destination** stack), `cardId` (Integer) | `order` (Integer, target position). Body `stackId` is ignored; see [Implementation notes](#implementation-notes-this-node) | 200: array of [Card](#entity-card) (the cards whose order changed) |
 
 ### Labels
 

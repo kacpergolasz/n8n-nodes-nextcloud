@@ -330,14 +330,14 @@ None: the live run is automated in CI (Docker is not available to the agent loca
 
 #### Automated
 
-- [ ] 1.1 Unit tests pass: `npm test`
-- [ ] 1.2 Lint passes: `npm run lint`
-- [ ] 1.3 Safety lint passes: `npm run lint:safety`
-- [ ] 1.4 Build passes: `npm run build`
+- [x] 1.1 Unit tests pass: `npm test`
+- [x] 1.2 Lint passes: `npm run lint`
+- [x] 1.3 Safety lint passes: `npm run lint:safety`
+- [x] 1.4 Build passes: `npm run build`
 - [ ] 1.5 CI `ci.yml` checks green on the phase PR
-- [ ] 1.6 D2: `parseEmpty` accepts a non-empty card list (fails on the old rule)
-- [ ] 1.7 D3: a string reply fails with the "not JSON, may have been applied" message without the body
-- [ ] 1.8 D4: Card → Move with a card-list reply returns `moved: true` and sends one PUT
+- [x] 1.6 D2: `parseEmpty` accepts a non-empty card list (fails on the old rule)
+- [x] 1.7 D3: a string reply fails with the "not JSON, may have been applied" message without the body
+- [x] 1.8 D4: Card → Move with a card-list reply returns `moved: true` and sends one PUT
 - [ ] 1.9 CI `change-checks` job green on the phase PR
 
 ### Phase 2: Live e2e coverage for Move and Deck writes
