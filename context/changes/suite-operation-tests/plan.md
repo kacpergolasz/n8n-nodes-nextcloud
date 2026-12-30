@@ -650,13 +650,13 @@ a client, only the transport-only keys change, and the tests do not assert them.
 
 #### Automated
 
-- [x] 3.1 Unit tests pass: `npm test`
-- [x] 3.2 Lint passes: `npm run lint`
-- [x] 3.3 Safety lint passes: `npm run lint:safety`
-- [x] 3.4 Build passes: `npm run build`
-- [x] 3.5 D1: No project-module mocks in the Files operations tests
-- [x] 3.6 Files reply fixtures recorded in CI
-- [x] 3.7 Fault check: each injected Files fault fails ≥ 1 test
+- [x] 3.1 Unit tests pass: `npm test` — 23614a0
+- [x] 3.2 Lint passes: `npm run lint` — 23614a0
+- [x] 3.3 Safety lint passes: `npm run lint:safety` — 23614a0
+- [x] 3.4 Build passes: `npm run build` — 23614a0
+- [x] 3.5 D1: No project-module mocks in the Files operations tests — 23614a0
+- [x] 3.6 Files reply fixtures recorded in CI — 23614a0
+- [x] 3.7 Fault check: each injected Files fault fails ≥ 1 test — 23614a0
 
 ### Phase 4: Calendar
 
