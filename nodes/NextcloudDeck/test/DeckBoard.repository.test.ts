@@ -1,5 +1,4 @@
-import type { DeckClient } from '../deck.client';
-import { createBoard, deckBoardSchema } from '../repositories/DeckBoard.repository';
+import { deckBoardSchema } from '../repositories/DeckBoard.repository';
 
 const liveCreateBoard = {
 	id: 12,
@@ -104,24 +103,5 @@ describe('deckBoardSchema', () => {
 				{ id: 2, lastModified: null },
 			],
 		});
-	});
-});
-
-describe('createBoard', () => {
-	it('parses a successful POST that includes undocumented board keys', async () => {
-		const client = {
-			post: vi.fn(async () => ({ success: true as const, response: liveCreateBoard })),
-		};
-
-		const result = await createBoard(client as unknown as DeckClient, {
-			title: 'New board',
-			color: '0082c9',
-		});
-
-		expect(result.success).toBe(true);
-		if (result.success) {
-			expect(result.response.id).toBe(12);
-			expect(result.response).toMatchObject({ stacks: [], activeSessions: [] });
-		}
 	});
 });

@@ -71,3 +71,44 @@ export async function waitFor<T>(
 	}
 	throw new Error(`Timed out waiting for ${label}${lastError ? `: ${String(lastError)}` : ''}`);
 }
+
+export interface RawHttpResponse {
+	method: string;
+	path: string;
+	status: number;
+	body: Buffer;
+	text: string;
+	headers: Headers;
+}
+
+/**
+ * One authenticated HTTP call that keeps the reply as raw bytes and as text.
+ * Used by the reply recorder; unlike `Session.json`, non-2xx replies are returned.
+ */
+export async function authenticatedRawRequest(
+	origin: string,
+	authHeader: string,
+	method: string,
+	path: string,
+	body?: unknown,
+): Promise<RawHttpResponse> {
+	const headers: Record<string, string> = {
+		Authorization: authHeader,
+		'OCS-APIRequest': 'true',
+		'Content-Type': 'application/json',
+	};
+	const response = await fetch(`${origin}${path}`, {
+		method,
+		headers,
+		body: body === undefined ? undefined : JSON.stringify(body),
+	});
+	const raw = Buffer.from(await response.arrayBuffer());
+	return {
+		method,
+		path,
+		status: response.status,
+		body: raw,
+		text: raw.toString('utf8'),
+		headers: response.headers,
+	};
+}

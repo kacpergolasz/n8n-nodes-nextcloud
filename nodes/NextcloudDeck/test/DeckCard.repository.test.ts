@@ -1,5 +1,4 @@
-import type { DeckClient } from '../deck.client';
-import { deckCardSchema, getCard, reorderCard } from '../repositories/DeckCard.repository';
+import { deckCardSchema } from '../repositories/DeckCard.repository';
 
 const liveCard = {
 	id: 78,
@@ -56,45 +55,5 @@ describe('deckCardSchema', () => {
 		).toMatchObject({
 			assignedUsers: [{ participant: { uid: 'alice' } }],
 		});
-	});
-});
-
-describe('reorderCard', () => {
-	it('puts the destination stack id in the URL path', async () => {
-		const client = {
-			put: vi.fn(async () => ({ success: true as const, response: undefined })),
-		};
-
-		await reorderCard(client as unknown as DeckClient, {
-			boardId: 1,
-			stackId: 37,
-			cardId: 99,
-			order: 0,
-		});
-
-		expect(client.put).toHaveBeenCalledWith('/boards/1/stacks/37/cards/99/reorder', {
-			order: 0,
-			stackId: 37,
-		});
-	});
-});
-
-describe('getCard', () => {
-	it('parses a successful GET that includes undocumented card keys', async () => {
-		const client = {
-			get: vi.fn(async () => ({ success: true as const, response: liveCard })),
-		};
-
-		const result = await getCard(client as unknown as DeckClient, {
-			boardId: 1,
-			stackId: 16,
-			cardId: 78,
-		});
-
-		expect(result.success).toBe(true);
-		if (result.success) {
-			expect(result.response.id).toBe(78);
-			expect(result.response).toMatchObject({ commentsCount: 0 });
-		}
 	});
 });

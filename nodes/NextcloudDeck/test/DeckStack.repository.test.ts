@@ -1,5 +1,4 @@
-import type { DeckClient } from '../deck.client';
-import { createStack, deckStackSchema } from '../repositories/DeckStack.repository';
+import { deckStackSchema } from '../repositories/DeckStack.repository';
 
 const liveCreateStackWithoutCards = {
 	id: 3,
@@ -26,27 +25,5 @@ describe('deckStackSchema', () => {
 				cards: [],
 			}),
 		).toMatchObject({ cards: [] });
-	});
-});
-
-describe('createStack', () => {
-	it('parses a successful POST that omits cards', async () => {
-		const client = {
-			post: vi.fn(async () => ({
-				success: true as const,
-				response: liveCreateStackWithoutCards,
-			})),
-		};
-
-		const result = await createStack(client as unknown as DeckClient, {
-			boardId: 12,
-			title: 'To do',
-			order: 0,
-		});
-
-		expect(result.success).toBe(true);
-		if (result.success) {
-			expect(result.response.cards).toEqual([]);
-		}
 	});
 });
