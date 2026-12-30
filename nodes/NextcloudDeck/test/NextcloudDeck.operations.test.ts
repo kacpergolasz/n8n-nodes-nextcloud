@@ -151,6 +151,59 @@ function expectedOutput(items: Array<{ json: unknown; pairedItem?: unknown }>) {
 	return items.map((item) => ({ json: item.json, pairedItem: item.pairedItem }));
 }
 
+/**
+ * The `parsed*` expectations come from the production schemas, so a field a schema drops would
+ * vanish from both sides. Compare the fields users rely on with the raw reply as well.
+ */
+function expectRawFields(json: unknown, raw: object, fields: string[]) {
+	for (const field of fields) {
+		expect(raw).toHaveProperty(field);
+		expect(json).toHaveProperty(field, (raw as Record<string, unknown>)[field]);
+	}
+}
+
+const BOARD_FIELDS = [
+	'id',
+	'title',
+	'color',
+	'owner',
+	'archived',
+	// `labels` waits for #172: a null `cardId` is parsed as 0.
+	'acl',
+	'permissions',
+	'users',
+	'deletedAt',
+	'lastModified',
+	'settings',
+	'stacks',
+	'activeSessions',
+	'ETag',
+];
+const STACK_FIELDS = ['id', 'title', 'boardId', 'order', 'deletedAt', 'lastModified', 'ETag'];
+const CARD_FIELDS = [
+	'id',
+	'title',
+	'description',
+	'stackId',
+	'type',
+	'order',
+	'archived',
+	'done',
+	'duedate',
+	'labels',
+	'assignedUsers',
+	'attachments',
+	'attachmentCount',
+	'commentsUnread',
+	'commentsCount',
+	'overdue',
+	'createdAt',
+	'lastModified',
+	'deletedAt',
+	'lastEditor',
+	'ETag',
+];
+
 describe('NextcloudDeck operations through execute', () => {
 	const node = new NextcloudDeck();
 
@@ -214,6 +267,7 @@ describe('NextcloudDeck operations through execute', () => {
 			{ json: parsedBoardGet, pairedItem: { item: 0 } },
 			{ json: parsedBoardGet, pairedItem: { item: 1 } },
 		]);
+		expectRawFields(output[0][0].json, boardGet, BOARD_FIELDS);
 	});
 
 	it('board get many slices per item limit and repeats pairedItem per row', async () => {
@@ -277,6 +331,16 @@ describe('NextcloudDeck operations through execute', () => {
 						additionalFields: {},
 					},
 				},
+				{
+					params: {
+						resource: 'board',
+						operation: 'update',
+						board: locator(boardTwo.id),
+						title: '',
+						hexColor: '',
+						additionalFields: { archived: false },
+					},
+				},
 			],
 			replies: [
 				boardGet,
@@ -286,10 +350,18 @@ describe('NextcloudDeck operations through execute', () => {
 				// The recorded board is not archived; override so "keep current" is observable.
 				{ ...boardGet, archived: true },
 				boardUpdateRaw,
+				{ ...boardGet, archived: true },
+				boardUpdateRaw,
 			],
 		});
 
-		expect(requests).toHaveLength(6);
+		expect(requests).toHaveLength(8);
+		expectRequest(requests[6], { method: 'GET', url: `${API}/boards/${boardTwo.id}` });
+		expectRequest(requests[7], {
+			method: 'PUT',
+			url: `${API}/boards/${boardTwo.id}`,
+			body: { title: boardGet.title, color: boardGet.color, archived: false },
+		});
 		expectRequest(requests[4], { method: 'GET', url: `${API}/boards/${boardOne.id}` });
 		expectRequest(requests[5], {
 			method: 'PUT',
@@ -320,6 +392,7 @@ describe('NextcloudDeck operations through execute', () => {
 			{ json: parsedBoardUpdate, pairedItem: { item: 0 } },
 			{ json: parsedBoardUpdate, pairedItem: { item: 1 } },
 			{ json: parsedBoardUpdate, pairedItem: { item: 2 } },
+			{ json: parsedBoardUpdate, pairedItem: { item: 3 } },
 		]);
 	});
 
@@ -391,6 +464,7 @@ describe('NextcloudDeck operations through execute', () => {
 			{ json: parsedStackCreate, pairedItem: { item: 0 } },
 			{ json: parsedStackCreate, pairedItem: { item: 1 } },
 		]);
+		expectRawFields(output[0][0].json, stackCreate, STACK_FIELDS);
 	});
 
 	it('stack get many requests each board stacks URL and pairs outputs', async () => {
@@ -552,6 +626,7 @@ describe('NextcloudDeck operations through execute', () => {
 			{ json: parsedCardGet, pairedItem: { item: 0 } },
 			{ json: parsedCardGet, pairedItem: { item: 1 } },
 		]);
+		expectRawFields(output[0][0].json, cardGet, CARD_FIELDS);
 	});
 
 	it('card get many filters by stack and applies per item limit', async () => {
@@ -855,6 +930,18 @@ describe('NextcloudDeck operations through execute', () => {
 			{ json: parsedBoardGet, pairedItem: { item: 0 } },
 			...parsedStacks.map((stack) => ({ json: stack, pairedItem: { item: 1 } })),
 		]);
+	});
+
+	// TODO(#172): unskip when #172 is fixed — a label's null cardId is output as 0.
+	it.skip('board get keeps label cardId null (#172)', async () => {
+		const { output } = await runExecute(node, {
+			items: [boardOne, boardTwo].map((board) => ({
+				params: { resource: 'board', operation: 'get', board: locator(board.id) },
+			})),
+			replies: [boardGet, boardGet],
+		});
+
+		expect(output[0].map((item) => item.json.labels)).toEqual([boardGet.labels, boardGet.labels]);
 	});
 
 	// TODO(#122): unskip when #122 is fixed — empty list Get Many throws "not supported"; #54 decides the empty output shape, so assert only that it does not fail.

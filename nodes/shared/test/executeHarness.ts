@@ -9,6 +9,7 @@ import type {
 	IHttpRequestOptions,
 	ILoadOptionsFunctions,
 	INodeExecutionData,
+	INodeProperties,
 	INodeType,
 	IPollFunctions,
 } from 'n8n-workflow';
@@ -101,6 +102,63 @@ function assertStrictRun(replies: FakeReply[], state: QueueState): void {
 	}
 }
 
+/** `displayOptions` gating, on `resource` and `operation` only: tests may set other hidden params. */
+function isShown(property: INodeProperties, params: Record<string, unknown>): boolean {
+	return ['resource', 'operation'].every((key) => {
+		const allowed: unknown[] | undefined = property.displayOptions?.show?.[key];
+		return !allowed || allowed.includes(params[key]);
+	});
+}
+
+function isStaticOption(property: INodeProperties, value: unknown): boolean {
+	if (property.type !== 'options' || property.typeOptions?.loadOptionsMethod) return true;
+	return (property.options ?? []).some((option) => 'value' in option && option.value === value);
+}
+
+/**
+ * Test params are hand-written, so tie them to the node description: renaming a property or an
+ * option value breaks the node in n8n and has to break its tests too.
+ */
+function assertDeclaredParams(node: INodeType, params: Record<string, unknown>): void {
+	const properties = node.description?.properties;
+	if (!properties) return;
+	for (const [name, value] of Object.entries(params)) {
+		const shown = properties.filter(
+			(property) => property.name === name && isShown(property, params),
+		);
+		if (shown.length === 0) {
+			throw new Error(`Parameter "${name}" is not declared for this resource and operation`);
+		}
+		if (!shown.some((property) => isStaticOption(property, value))) {
+			throw new Error(`Parameter "${name}" has no option "${String(value)}"`);
+		}
+		if (shown[0].type === 'collection') {
+			const declared = (shown[0].options ?? []).map((option) => option.name);
+			for (const field of Object.keys(value as Record<string, unknown>)) {
+				if (!declared.includes(field)) {
+					throw new Error(`Collection "${name}" declares no field "${field}"`);
+				}
+			}
+		}
+	}
+}
+
+/** A node that rewraps or scrubs a harness violation must not hide it from the test. */
+async function runStrict<Result>(
+	replies: FakeReply[],
+	state: QueueState,
+	run: () => Promise<Result>,
+): Promise<Result> {
+	let result: Result;
+	try {
+		result = await run();
+	} catch (error) {
+		throw state.violations[0] ?? error;
+	}
+	assertStrictRun(replies, state);
+	return result;
+}
+
 function nodeMetadata(node: INodeType) {
 	const name = node.description?.name ?? 'testNode';
 	return {
@@ -151,7 +209,9 @@ function createHelpers(
 		},
 		returnJsonArray: (items: IDataObject[] | IDataObject): INodeExecutionData[] => {
 			const list = Array.isArray(items) ? items : [items];
-			return list.map((json) => ({ json, pairedItem: { item: 0 } }));
+			return list.map((item) =>
+				item.json ? { ...item, json: item.json as IDataObject } : { json: item },
+			);
 		},
 	};
 }
@@ -185,14 +245,14 @@ function createExecuteContext(
 		defaultValue?: unknown,
 		options?: unknown,
 	): unknown {
-		if (name === 'authentication') {
-			return defaultValue ?? 'basicAuth';
-		}
 		const item = input.items[itemIndex];
 		if (!item) {
 			throw new Error(`Item index out of range: ${itemIndex}`);
 		}
 		if (!(name in item.params)) {
+			if (name === 'authentication') {
+				return defaultValue ?? 'basicAuth';
+			}
 			if (arguments.length >= 3) {
 				return defaultValue;
 			}
@@ -231,11 +291,11 @@ function createPollContext(
 	const params = input.items[0]?.params ?? {};
 
 	function getNodeParameter(name: string, fallback?: unknown, options?: unknown): unknown {
-		if (name === 'authentication') {
-			return 'basicAuth';
-		}
 		if (name in params) {
 			return unwrapExtractedValue(params[name], options);
+		}
+		if (name === 'authentication') {
+			return 'basicAuth';
 		}
 		if (fallback !== undefined) {
 			return fallback;
@@ -264,12 +324,15 @@ export async function runExecute(
 	if (typeof node.execute !== 'function') {
 		throw new Error('Node has no execute method');
 	}
+	const { execute } = node;
+	input.items.forEach((item) => assertDeclaredParams(node, item.params));
 	const requests: RecordedRequest[] = [];
 	const binaryCalls: RecordedBinaryCall[] = [];
 	const state: QueueState = { next: 0, violations: [] };
 	const context = createExecuteContext(node, input, requests, binaryCalls, state);
-	const output = await node.execute.call(context as unknown as IExecuteFunctions);
-	assertStrictRun(input.replies, state);
+	const output = await runStrict(input.replies, state, async () =>
+		execute.call(context as unknown as IExecuteFunctions),
+	);
 	return { output, requests, binaryCalls };
 }
 
@@ -284,12 +347,15 @@ export async function runPoll(
 	if (typeof node.poll !== 'function') {
 		throw new Error('Node has no poll method');
 	}
+	const { poll } = node;
+	input.items.forEach((item) => assertDeclaredParams(node, item.params));
 	const requests: RecordedRequest[] = [];
 	const binaryCalls: RecordedBinaryCall[] = [];
 	const state: QueueState = { next: 0, violations: [] };
 	const context = createPollContext(node, input, requests, binaryCalls, state);
-	const output = await node.poll.call(context as unknown as IPollFunctions);
-	assertStrictRun(input.replies, state);
+	const output = await runStrict(input.replies, state, async () =>
+		poll.call(context as unknown as IPollFunctions),
+	);
 	return { output, requests, staticData: input.staticData ?? context.getWorkflowStaticData() };
 }
 
@@ -307,11 +373,11 @@ export async function runListSearch<Result>(
 	});
 
 	function getNodeParameter(name: string): unknown {
-		if (name === 'authentication') {
-			return 'basicAuth';
-		}
 		if (name in currentParams) {
 			return currentParams[name];
+		}
+		if (name === 'authentication') {
+			return 'basicAuth';
 		}
 		throw violation(state, `Unknown parameter "${name}" in listSearch`);
 	}
@@ -335,8 +401,9 @@ export async function runListSearch<Result>(
 		helpers,
 	};
 
-	const result = await fn.call(context as unknown as ILoadOptionsFunctions);
-	assertStrictRun(input.replies, state);
+	const result = await runStrict(input.replies, state, async () =>
+		fn.call(context as unknown as ILoadOptionsFunctions),
+	);
 	return { result, requests };
 }
 
