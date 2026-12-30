@@ -159,9 +159,13 @@ parsed JSON for `json:true` requests, a string for XML/ICS, and bytes for binary
 values (ids, etags, timestamps) stay as recorded. Tests take ids from the fixture rather
 than hard-coding them.
 
-**Known-bug cases** are written as the correct expectation and marked `it.fails`, with the
-issue number in the title (provisional, PR thread Q2). They pass today because they fail.
-They break, loudly, the day the fix lands, and the fixer then turns them into plain `it`.
+**Known-bug cases** are written with the correct expectation and marked `it.skip`, with the
+issue number in the title (decided, PR thread Q2). Right above each one goes a comment
+`// TODO(#<issue>): unskip when <issue> is fixed — <one-line symptom>`. The suite stays green,
+and vitest reports the skipped count on every run, so the gap stays visible. A skipped test
+does not fail when the fix lands. So that the fixer finds it, each phase PR comments on each
+bug issue it touches with the test file and test name, and
+`grep -rn "TODO(#" nodes/*/test` lists them all.
 
 ## Design Pattern
 
@@ -286,7 +290,7 @@ that covers the strictness rules (extra request, unconsumed reply, unknown param
   owner, order, duedate}`. Board update = GET, then PUT `{title, color, archived}`.
 - **Outputs.** Assert outputs, including string ids in the delete/move output, and
   `pairedItem` `{item: 0}` / `{item: 1}`, repeated per row for list operations.
-- **Known bugs.** `it.fails` cases for #118 (move with the recorded reorder reply) and #122
+- **Known bugs.** `it.skip` cases with `TODO(#…)` comments for #118 (move with the recorded reorder reply) and #122
   (empty Get Many for board, stack and card).
 
 #### 4. Remove Deck canned-reply tests
@@ -357,7 +361,7 @@ The feed comes from the e2e RSS file pattern that `action-responses.e2e.test.ts`
     `encoding:'arraybuffer'`, `Accept:'*/*'` and no Content-Type.
   - Assert the arguments passed to `prepareBinaryData`.
 - **Folder rename.** Cover the `null`/`[]` reply fallback.
-- **Known bug.** An `it.fails` case for #123 (`oldestFirst` `nextOffset`).
+- **Known bug.** An `it.skip` case with a `TODO(#123)` comment for #123 (`oldestFirst` `nextOffset`).
 
 #### 3. Remove or rewrite News canned-reply tests
 
@@ -420,7 +424,7 @@ A file name with `%` gets its own PROPFIND variant for #119.
   - Assert the form-urlencoded bodies field by field. Update sends only the selected
     fields, as `'true'`/`'false'` strings.
   - Assert the validate call that comes before them when a password is set.
-- **Known bug.** An `it.fails` case for #119, using the `%` variant.
+- **Known bug.** An `it.skip` case with a `TODO(#119)` comment for #119, using the `%` variant.
 
 #### 3. Files Trigger two-poll test
 
@@ -502,7 +506,7 @@ the request sequence and the item index.
   For the REPORT, assert the time-range body.
 - **Refactor safety.** Do not assert `returnFullResponse` or the error message text, so the
   tests survive `refactor-current-apis` Phase 3.
-- **Known bug.** An `it.fails` case for #121 with the TZID event.
+- **Known bug.** An `it.skip` case with a `TODO(#121)` comment for #121 with the TZID event.
 
 #### 3. Calendar canned-reply review
 
