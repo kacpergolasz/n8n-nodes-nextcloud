@@ -342,12 +342,20 @@ describeRecord('record raw Nextcloud replies', () => {
 		ensureApp('news');
 
 		// Start from empty lists so the recorded list fixtures hold only this run's entities.
-		const existingFolders = await callJson<NewsFolderLike[]>('GET', `${NEWS_API}/folders`);
-		for (const folder of existingFolders) {
+		const existingFolders = await callJson<NewsFolderLike[] | { folders: NewsFolderLike[] }>(
+			'GET',
+			`${NEWS_API}/folders`,
+		);
+		const folderRows = Array.isArray(existingFolders) ? existingFolders : existingFolders.folders;
+		for (const folder of folderRows) {
 			await callJson('DELETE', `${NEWS_API}/folders/${folder.id}`);
 		}
-		const existingFeeds = await callJson<NewsFeedLike[]>('GET', `${NEWS_API}/feeds`);
-		for (const feed of existingFeeds) {
+		const existingFeeds = await callJson<NewsFeedLike[] | { feeds: NewsFeedLike[] }>(
+			'GET',
+			`${NEWS_API}/feeds`,
+		);
+		const feedRows = Array.isArray(existingFeeds) ? existingFeeds : existingFeeds.feeds;
+		for (const feed of feedRows) {
 			await callJson('DELETE', `${NEWS_API}/feeds/${feed.id}`);
 		}
 
