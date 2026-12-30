@@ -280,7 +280,7 @@ describe('NextcloudNews operations through execute', () => {
 					params: {
 						resource: 'feed',
 						operation: 'create',
-						feedUrl: 'http://localhost/feed-two.html',
+						feedUrl: '  http://localhost/feed-two.html  ',
 						folder: emptyLocator(),
 					},
 				},
@@ -344,11 +344,21 @@ describe('NextcloudNews operations through execute', () => {
 						folderFilter: emptyLocator(),
 					},
 				},
+				{
+					params: {
+						resource: 'feed',
+						operation: 'getAll',
+						returnAll: false,
+						limit: 1,
+						// folderTwo's feed is not the first row, so limiting before filtering drops it.
+						folderFilter: locator(folderTwo.id),
+					},
+				},
 			],
-			replies: [feedsListRaw, feedsListRaw, feedsListRaw, feedsListRaw],
+			replies: [feedsListRaw, feedsListRaw, feedsListRaw, feedsListRaw, feedsListRaw],
 		});
 
-		expect(requests).toHaveLength(4);
+		expect(requests).toHaveLength(5);
 		for (const request of requests) {
 			expectRequest(request, { method: 'GET', url: `${API}/feeds` });
 		}
@@ -359,6 +369,7 @@ describe('NextcloudNews operations through execute', () => {
 			...feedsList.map((feed) => ({ json: feed, pairedItem: { item: 1 } })),
 			...folderTwoFeeds.map((feed) => ({ json: feed, pairedItem: { item: 2 } })),
 			...feedsList.slice(0, 1).map((feed) => ({ json: feed, pairedItem: { item: 3 } })),
+			...folderTwoFeeds.slice(0, 1).map((feed) => ({ json: feed, pairedItem: { item: 4 } })),
 		]);
 	});
 
@@ -459,8 +470,14 @@ describe('NextcloudNews operations through execute', () => {
 			body: { feedTitle: 'Renamed Feed One' },
 		});
 		expect(output[0]).toEqual([
-			{ json: { id: feedOne.id, title: 'Renamed Feed Zero', renamed: true }, pairedItem: { item: 0 } },
-			{ json: { id: feedTwo.id, title: 'Renamed Feed One', renamed: true }, pairedItem: { item: 1 } },
+			{
+				json: { id: feedOne.id, title: 'Renamed Feed Zero', renamed: true },
+				pairedItem: { item: 0 },
+			},
+			{
+				json: { id: feedTwo.id, title: 'Renamed Feed One', renamed: true },
+				pairedItem: { item: 1 },
+			},
 		]);
 	});
 
@@ -511,6 +528,8 @@ describe('NextcloudNews operations through execute', () => {
 	});
 
 	it('feed favicon loads feeds then downloads the favicon with binary options', async () => {
+		// The recorded favicon is a PNG; a JPEG signature checks that the type follows the bytes.
+		const jpegFavicon = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
 		const { output, requests, binaryCalls } = await runExecute(node, {
 			items: [
 				{
@@ -530,7 +549,7 @@ describe('NextcloudNews operations through execute', () => {
 					},
 				},
 			],
-			replies: [feedsListRaw, feedFaviconRaw, feedsListRaw, feedFaviconRaw],
+			replies: [feedsListRaw, feedFaviconRaw, feedsListRaw, jpegFavicon],
 		});
 
 		const hashOne = urlHash(feedOne.url);
@@ -560,9 +579,9 @@ describe('NextcloudNews operations through execute', () => {
 				buffer: feedFaviconRaw,
 			},
 			{
-				fileName: `favicon-${feedTwo.id}.png`,
-				mimeType: 'image/png',
-				buffer: feedFaviconRaw,
+				fileName: `favicon-${feedTwo.id}.jpg`,
+				mimeType: 'image/jpeg',
+				buffer: jpegFavicon,
 			},
 		]);
 		expect(output[0][0].json).toEqual({
@@ -585,14 +604,14 @@ describe('NextcloudNews operations through execute', () => {
 			feedId: feedTwo.id,
 			feedUrl: feedTwo.url,
 			faviconHash: hashTwo,
-			fileName: `favicon-${feedTwo.id}.png`,
+			fileName: `favicon-${feedTwo.id}.jpg`,
 		});
 		expect(output[0][1].pairedItem).toEqual({ item: 1 });
 		expect(output[0][1].binary).toMatchObject({
 			icon: {
-				data: feedFaviconRaw.toString('base64'),
-				fileName: `favicon-${feedTwo.id}.png`,
-				mimeType: 'image/png',
+				data: jpegFavicon.toString('base64'),
+				fileName: `favicon-${feedTwo.id}.jpg`,
+				mimeType: 'image/jpeg',
 			},
 		});
 	});
@@ -800,9 +819,7 @@ describe('NextcloudNews operations through execute', () => {
 			replies: [itemsFullRaw],
 		});
 
-		expect(output[0][0].json.nextOffset).toBe(
-			Math.max(...itemsFull.map((item) => item.id)),
-		);
+		expect(output[0][0].json.nextOffset).toBe(Math.max(...itemsFull.map((item) => item.id)));
 	});
 });
 
@@ -833,7 +850,7 @@ describe('NextcloudNews pickers through listSearch', () => {
 		expectRequest(requests[0], { method: 'GET', url: `${API}/feeds` });
 		expect(result).toEqual({
 			results: feedsList.map((feed) => ({
-				name: feed.title || feed.url || String(feed.id),
+				name: feed.title,
 				value: String(feed.id),
 			})),
 		});
@@ -851,9 +868,19 @@ describe('NextcloudNews pickers through listSearch', () => {
 			results: feedsList
 				.filter((feed) => feed.folderId === folderOne.id)
 				.map((feed) => ({
-					name: feed.title || feed.url || String(feed.id),
+					name: feed.title,
 					value: String(feed.id),
 				})),
 		});
+	});
+
+	it('getFeeds names a feed without a title by its url', async () => {
+		const untitled = { ...feedsListRaw.feeds[0], title: '' };
+		const { result } = await runListSearch(getFeeds, {
+			replies: [{ ...feedsListRaw, feeds: [untitled] }],
+			currentParams: {},
+		});
+
+		expect(result).toEqual({ results: [{ name: untitled.url, value: String(untitled.id) }] });
 	});
 });
