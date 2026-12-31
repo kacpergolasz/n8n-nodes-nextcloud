@@ -126,7 +126,7 @@ With **On Error → Continue** (regular or error output), the status code moves 
 
 #### Automated
 
-- [ ] 1.1 Unit tests pass, including the exact error item for each of the four nodes: `npm test`
-- [ ] 1.2 Lint and safety lint pass: `npm run lint && npm run lint:safety`
-- [ ] 1.3 Build passes: `npm run build`
+- [x] 1.1 Unit tests pass, including the exact error item for each of the four nodes: `npm test`
+- [x] 1.2 Lint and safety lint pass: `npm run lint && npm run lint:safety`
+- [x] 1.3 Build passes: `npm run build`
 - [ ] 1.4 Live routing test passes in the `E2E` workflow (PR label `e2e`)

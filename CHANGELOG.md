@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Calendar**, **Deck**, **Files** and **News**: failed items now take the error output with **On Error → Continue (using error output)** instead of the success output; expressions reading `$json.statusCode` must read `$json.details.statusCode`.
 - Calendar Update: adding **All Day** to Update Fields without changing it no longer fails the update on all-day events.
 - Deck responses accept new server fields (e.g. `teamId`, `shareToken`, `externalId`) instead of rejecting them.
 - News requests send `OCS-APIRequest: true` so OAuth2 Bearer sessions pass Nextcloud's CORS middleware on write routes.

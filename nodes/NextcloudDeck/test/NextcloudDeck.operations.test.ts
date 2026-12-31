@@ -79,6 +79,10 @@ function locator(value: string | number) {
 	return { mode: 'id', value: String(value) };
 }
 
+function httpError(statusCode: number): Error {
+	return Object.assign(new Error(`Request failed with status code ${statusCode}`), { statusCode });
+}
+
 function expectRequest(
 	request: RecordedRequest,
 	expected: { method: string; url: string; body?: unknown },
@@ -206,6 +210,34 @@ const CARD_FIELDS = [
 
 describe('NextcloudDeck operations through execute', () => {
 	const node = new NextcloudDeck();
+
+	it('a refused board get continues on fail with the error output item', async () => {
+		const items = [
+			{
+				params: { resource: 'board', operation: 'get', board: locator(999999999) },
+			},
+		];
+
+		await expect(runExecute(node, { items, replies: [httpError(404)] })).rejects.toMatchObject({
+			name: 'NodeApiError',
+			httpCode: '404',
+		});
+
+		const { output } = await runExecute(node, {
+			items,
+			replies: [httpError(404)],
+			continueOnFail: true,
+		});
+		expect(output[0]).toEqual([
+			{
+				json: {
+					error: 'Not found or access denied (404). Verify the board, stack, and card ids.',
+					details: { statusCode: 404 },
+				},
+				pairedItem: { item: 0 },
+			},
+		]);
+	});
 
 	it('board create sends two POST bodies and returns the parsed board', async () => {
 		const { output, requests } = await runExecute(node, {

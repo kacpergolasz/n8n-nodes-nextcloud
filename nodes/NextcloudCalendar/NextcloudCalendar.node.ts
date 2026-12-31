@@ -7,6 +7,7 @@ import type {
 } from 'n8n-workflow';
 import { NodeApiError, NodeConnectionTypes } from 'n8n-workflow';
 
+import { errorOutputItem } from '../shared/errorOutputItem';
 import { toScrubSecretsInput } from '../shared/nextcloudCredentials';
 import { nodeApiErrorPayload, parseRequiredString } from '../shared/parse';
 import {
@@ -151,13 +152,7 @@ export class NextcloudCalendar implements INodeType {
 					statusCode === 404 ? `Event not found (404)` : scrubbedMessage;
 
 				if (this.continueOnFail()) {
-					returnData.push({
-						json: {
-							error: message,
-							...(statusCode !== undefined ? { statusCode } : {}),
-						},
-						pairedItem: { item: i },
-					});
+					returnData.push(errorOutputItem(message, statusCode, i));
 					continue;
 				}
 				throw new NodeApiError(
