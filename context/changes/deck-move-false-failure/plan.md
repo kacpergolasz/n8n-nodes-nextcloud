@@ -195,6 +195,12 @@ parameters through `cardMove`, `DeckClient` and `unwrapResult` (Q1).
 `nodes/NextcloudDeck/test/authWiring.test.ts`; resource-locator parameters (`toStack`, `cardId`)
 are given in the shapes `resolveStackFromInput` / `resolveCardId` accept.
 
+> Note (feature review, 2026-12-31): after the rebase onto `main` @ 4a4002a, these tests live in
+> `nodes/NextcloudDeck/test/NextcloudDeck.operations.test.ts` (the execute harness `main` added
+> in c556c6f). The `TODO(#118)` case there is unskipped and runs on the recorded live reorder
+> reply (`test/fixtures/replies/deck/card.reorder.json`). The non-JSON failure case moved next to
+> it, and `cardMove.test.ts` was removed. D4 is checked by those two cases.
+
 #### 5. Deck API notes
 
 **File**: `nodes/NextcloudDeck/context/api/documentation/openapi.md`
