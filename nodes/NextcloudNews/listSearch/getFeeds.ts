@@ -7,18 +7,19 @@ import { nodeApiErrorPayload, parseLocatorParamValue } from '../../shared/parse'
 import { formatNewsAccessErrorMessage, getHttpStatusCode } from '../shared/httpStatus';
 import { scrubErrorMessage } from '../shared/scrubSecrets';
 import type { ScrubSecretsInput } from '../shared/scrubSecrets';
+import { toListSearchResult } from '../../shared/listSearch';
 
-export async function getFeeds(this: ILoadOptionsFunctions): Promise<INodeListSearchResult> {
+export async function getFeeds(
+	this: ILoadOptionsFunctions,
+	filter?: string,
+): Promise<INodeListSearchResult> {
 	try {
 		const raw = this.getCurrentNodeParameter('folderFilter');
 		const valueStr = parseLocatorParamValue(raw);
-		const folderId =
-			valueStr !== undefined ? resolveFolderId(valueStr) : undefined;
+		const folderId = valueStr !== undefined ? resolveFolderId(valueStr) : undefined;
 
 		const feeds = await loadFeeds(this, folderId);
-		return {
-			results: feeds.map((feed) => ({ name: feed.name, value: feed.value })),
-		};
+		return toListSearchResult(feeds, filter);
 	} catch (error) {
 		let secrets: ScrubSecretsInput | undefined;
 		try {

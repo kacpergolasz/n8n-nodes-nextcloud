@@ -1067,6 +1067,42 @@ describe('NextcloudDeck pickers through listSearch', () => {
 		});
 	});
 
+	it('getBoards narrows by the typed text, ignoring case and surrounding spaces', async () => {
+		const { result } = await runListSearch(getBoards, {
+			replies: [boardsList],
+			currentParams: {},
+			filter: '  BOARD a ',
+		});
+
+		const expected = activeBoards
+			.filter((board) => board.title.toLowerCase().includes('board a'))
+			.map((board) => ({ name: board.title, value: String(board.id) }));
+		expect(expected.length).toBeGreaterThanOrEqual(1);
+		expect(result).toEqual({ results: expected });
+	});
+
+	it('getBoards returns no results when the typed text matches nothing', async () => {
+		const { result } = await runListSearch(getBoards, {
+			replies: [boardsList],
+			currentParams: {},
+			filter: 'no-such-board',
+		});
+
+		expect(result).toEqual({ results: [] });
+	});
+
+	it('getBoards keeps every board when the filter is empty', async () => {
+		const { result } = await runListSearch(getBoards, {
+			replies: [boardsList],
+			currentParams: {},
+			filter: '',
+		});
+
+		expect(result).toEqual({
+			results: activeBoards.map((board) => ({ name: board.title, value: String(board.id) })),
+		});
+	});
+
 	it('getStacks lists stacks for the current board with string values', async () => {
 		const { result, requests } = await runListSearch(getStacks, {
 			replies: [stacksList],
@@ -1078,6 +1114,45 @@ describe('NextcloudDeck pickers through listSearch', () => {
 			method: 'GET',
 			url: `${API}/boards/${boardOne.id}/stacks`,
 		});
+		expect(result).toEqual({
+			results: stacksList.map((stack) => ({
+				name: stack.title,
+				value: String(stack.id),
+			})),
+		});
+	});
+
+	it('getStacks narrows by the typed text, ignoring case and surrounding spaces', async () => {
+		const { result } = await runListSearch(getStacks, {
+			replies: [stacksList],
+			currentParams: { board: locator(boardOne.id) },
+			filter: '  STACK one ',
+		});
+
+		const expected = stacksList
+			.filter((stack) => stack.title.toLowerCase().includes('stack one'))
+			.map((stack) => ({ name: stack.title, value: String(stack.id) }));
+		expect(expected.length).toBeGreaterThanOrEqual(1);
+		expect(result).toEqual({ results: expected });
+	});
+
+	it('getStacks returns no results when the typed text matches nothing', async () => {
+		const { result } = await runListSearch(getStacks, {
+			replies: [stacksList],
+			currentParams: { board: locator(boardOne.id) },
+			filter: 'no-such-stack',
+		});
+
+		expect(result).toEqual({ results: [] });
+	});
+
+	it('getStacks keeps every stack when the filter is empty', async () => {
+		const { result } = await runListSearch(getStacks, {
+			replies: [stacksList],
+			currentParams: { board: locator(boardOne.id) },
+			filter: ' ',
+		});
+
 		expect(result).toEqual({
 			results: stacksList.map((stack) => ({
 				name: stack.title,

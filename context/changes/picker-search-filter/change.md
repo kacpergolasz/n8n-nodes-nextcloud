@@ -1,9 +1,9 @@
 ---
 change_id: picker-search-filter
 title: Picker search ignores the typed text
-status: plan_reviewed
+status: implementing
 created: 2026-12-30
-updated: 2026-12-30
+updated: 2026-12-31
 archived_at: null
 ---
 

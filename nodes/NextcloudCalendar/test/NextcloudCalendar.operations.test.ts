@@ -937,6 +937,40 @@ describe('NextcloudCalendar picker through listSearch', () => {
 		expect(result).toEqual({ results: expected });
 	});
 
+	it('getCalendars narrows by the typed text, ignoring case and surrounding spaces', async () => {
+		const { result } = await runListSearch(getCalendars, {
+			replies: [calendarsListXml],
+			currentParams: {},
+			filter: '  DECK ',
+		});
+
+		const expected = recordedCalendars(calendarsListXml).filter((calendar) =>
+			calendar.name.toLowerCase().includes('deck'),
+		);
+		expect(expected.length).toBeGreaterThanOrEqual(1);
+		expect(result).toEqual({ results: expected });
+	});
+
+	it('getCalendars returns no results when the typed text matches nothing', async () => {
+		const { result } = await runListSearch(getCalendars, {
+			replies: [calendarsListXml],
+			currentParams: {},
+			filter: 'no-such-calendar',
+		});
+
+		expect(result).toEqual({ results: [] });
+	});
+
+	it('getCalendars keeps every calendar when the filter is empty', async () => {
+		const { result } = await runListSearch(getCalendars, {
+			replies: [calendarsListXml],
+			currentParams: {},
+			filter: '   ',
+		});
+
+		expect(result).toEqual({ results: recordedCalendars(calendarsListXml) });
+	});
+
 	it('getCalendars rejects when the PROPFIND is refused', async () => {
 		await expect(
 			runListSearch(getCalendars, { replies: [httpError(403)], currentParams: {} }),

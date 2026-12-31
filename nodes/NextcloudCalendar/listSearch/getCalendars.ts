@@ -6,13 +6,15 @@ import { nodeApiErrorPayload } from '../../shared/parse';
 import { getCredentials, loadCalendars } from '../GenericFunctions';
 import { scrubErrorMessage } from '../shared/scrubSecrets';
 import type { ScrubSecretsInput } from '../shared/scrubSecrets';
+import { toListSearchResult } from '../../shared/listSearch';
 
-export async function getCalendars(this: ILoadOptionsFunctions): Promise<INodeListSearchResult> {
+export async function getCalendars(
+	this: ILoadOptionsFunctions,
+	filter?: string,
+): Promise<INodeListSearchResult> {
 	try {
 		const calendars = await loadCalendars(this);
-		return {
-			results: calendars.map((calendar) => ({ name: calendar.name, value: calendar.value })),
-		};
+		return toListSearchResult(calendars, filter);
 	} catch (error) {
 		let secrets: ScrubSecretsInput | undefined;
 		try {
