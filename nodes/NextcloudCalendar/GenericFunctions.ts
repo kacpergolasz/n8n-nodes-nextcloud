@@ -163,7 +163,8 @@ export function parseCalendarsFromXml(xml: string): NextcloudCalendarOption[] {
 		const href = parseTagValue(block, 'href');
 		if (!href || !isCalendarCollectionHref(href)) continue;
 
-		const displayName = parseTagValue(block, 'displayname') || decodeDavHref(href);
+		const displayName =
+			decodeXmlText(parseTagValue(block, 'displayname') ?? '') || decodeDavHref(href);
 		calendars.push({
 			name: displayName,
 			value: href,

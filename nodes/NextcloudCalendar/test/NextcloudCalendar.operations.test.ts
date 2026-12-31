@@ -951,6 +951,22 @@ describe('NextcloudCalendar picker through listSearch', () => {
 		expect(result).toEqual({ results: expected });
 	});
 
+	it('getCalendars matches and shows a name the server sends XML-encoded', async () => {
+		const reply = `<d:multistatus xmlns:d="DAV:"><d:response>
+			<d:href>/remote.php/dav/calendars/admin/research/</d:href>
+			<d:propstat><d:prop><d:displayname>R&amp;D &lt;Lab&gt;</d:displayname></d:prop></d:propstat>
+		</d:response></d:multistatus>`;
+		const { result } = await runListSearch(getCalendars, {
+			replies: [reply],
+			currentParams: {},
+			filter: 'r&d <lab',
+		});
+
+		expect(result).toEqual({
+			results: [{ name: 'R&D <Lab>', value: '/remote.php/dav/calendars/admin/research/' }],
+		});
+	});
+
 	it('getCalendars returns no results when the typed text matches nothing', async () => {
 		const { result } = await runListSearch(getCalendars, {
 			replies: [calendarsListXml],
