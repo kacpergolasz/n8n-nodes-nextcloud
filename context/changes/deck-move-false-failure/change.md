@@ -3,7 +3,7 @@ change_id: deck-move-false-failure
 title: Card Move reports failure after the move succeeded
 status: impl_reviewed
 created: 2026-12-23
-updated: 2026-12-30
+updated: 2026-12-31
 archived_at: null
 ---
 
