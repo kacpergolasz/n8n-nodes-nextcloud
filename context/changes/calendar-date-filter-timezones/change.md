@@ -1,7 +1,7 @@
 ---
 change_id: calendar-date-filter-timezones
 title: "[Calendar] Get Many date filters use the wrong event time"
-status: planned
+status: plan_reviewed
 created: 2026-12-31
 updated: 2026-12-31
 archived_at: null

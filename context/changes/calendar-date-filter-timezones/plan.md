@@ -87,7 +87,8 @@ Events that overlap the window are all returned, in start order.
 
 **Contract**: Sort key is `max(start instant, After)`, so an event that began earlier does not push
 upcoming ones out of the Limit. Start comes from the `VEVENT` without `RECURRENCE-ID` (else the first), and
-that same `VEVENT` is the one projected. Ties keep server order. Unfiltered path unchanged.
+that same `VEVENT` is the one projected. An event whose start is missing or unparseable is still returned,
+sorted last. Ties keep server order. Unfiltered path unchanged.
 
 #### 2. Start instant
 
@@ -119,10 +120,6 @@ event running across After, one inside and one outside the window, using the sha
 - Unit tests cover sort-then-Limit, the After clamp and `toInstantMs` around a DST change: `npm test`
 - Lint and build pass: `npm run lint`, `npm run lint:safety`, `npm run build`
 - Live e2e passes (label `e2e`): TZID and still-running events are returned, the outside one is not
-
-#### Manual Verification:
-
-- None.
 
 ---
 
@@ -180,10 +177,6 @@ change, one excluded and one moved occurrence, and the error for After only and 
 - Lint and build pass: `npm run lint`, `npm run lint:safety`, `npm run build`
 - Live e2e passes with the recurrence cases, and the fixture is recorded from Nextcloud, not hand-written
 
-#### Manual Verification:
-
-- None.
-
 ---
 
 ## Phase 3: Objects without the `.ics` suffix
@@ -201,7 +194,8 @@ Imported events are listed and can be addressed by `eventId`.
 **File**: `nodes/NextcloudCalendar/GenericFunctions.ts`, `resources/event/{get,update,delete,getAll}.ts`
 
 **Intent**: Accept any response that carries a `VEVENT`. Get, Update and Delete try `<eventId>.ics` first and,
-on 404 only, the bare name.
+on 404 only, the bare name. Update writes back to the URL its GET succeeded on, never to `<eventId>.ics`
+after a fallback.
 
 **Contract**: `eventId` is the file name without a trailing `.ics`, as today. No fallback for `.`, `..` or an
 id already ending in `.ics`. `webUrl` uses the real file name. If both `x.ics` and `x` exist, `x.ics` wins.
@@ -214,10 +208,6 @@ id already ending in `.ics`. `webUrl` uses the real file name. If both `x.ics` a
   for `.`/`..`: `npm test`
 - Lint and build pass: `npm run lint`, `npm run lint:safety`, `npm run build`
 - Live e2e passes: a suffix-less object is listed, read, updated and deleted
-
-#### Manual Verification:
-
-- None.
 
 ---
 
