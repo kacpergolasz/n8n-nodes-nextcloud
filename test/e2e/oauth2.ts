@@ -25,7 +25,11 @@ export type Locator = {
 	cachedResultName?: string;
 };
 
-export function locator(value: string, mode: 'id' | 'list' = 'id', cachedResultName?: string): Locator {
+export function locator(
+	value: string,
+	mode: 'id' | 'list' = 'id',
+	cachedResultName?: string,
+): Locator {
 	return { __rl: true, value, mode, ...(cachedResultName ? { cachedResultName } : {}) };
 }
 
@@ -86,7 +90,11 @@ export function chain(name: string, nodes: Array<{ name: string }>) {
 			.map((from, i) => [from, { main: [[{ node: order[i + 1], type: 'main', index: 0 }]] }]),
 	);
 	return {
-		workflow: { name: `E2E/${name}-${Date.now().toString(36)}`, nodes: [webhook, ...nodes], connections },
+		workflow: {
+			name: `E2E/${name}-${Date.now().toString(36)}`,
+			nodes: [webhook, ...nodes],
+			connections,
+		},
 		path,
 	};
 }
@@ -215,8 +223,7 @@ export type WorkflowPublicationStatus = {
 
 /**
  * Activation via the REST API publishes through the async outbox, so wait until
- * the version's triggers (and their activation seed poll) are live before
- * creating the change the trigger should see.
+ * the version's triggers are live before creating changes for them to see.
  */
 export async function waitForWorkflowPublished(
 	suite: OAuth2Suite,
@@ -228,7 +235,7 @@ export async function waitForWorkflowPublished(
 		`workflow ${workflowId} publication`,
 		async () => {
 			const response = await suite.n8n.json<
-				({ data?: WorkflowPublicationStatus } & WorkflowPublicationStatus)
+				{ data?: WorkflowPublicationStatus } & WorkflowPublicationStatus
 			>(`/rest/workflows/${workflowId}/publication-status`);
 			const status = response.data ?? response;
 			if (status.status === 'failed' || status.status === 'partial') {
@@ -236,8 +243,7 @@ export async function waitForWorkflowPublished(
 					`workflow publication ${status.status}: ${JSON.stringify(status.triggers ?? [])}`,
 				);
 			}
-			const liveMatches =
-				status.liveVersionId === undefined || status.liveVersionId === versionId;
+			const liveMatches = status.liveVersionId === undefined || status.liveVersionId === versionId;
 			return status.status === 'published' && liveMatches ? true : undefined;
 		},
 		timeoutMs,
@@ -245,17 +251,31 @@ export async function waitForWorkflowPublished(
 	);
 }
 
-/** Wait for the active workflow's first finished poll-trigger execution. */
-export async function waitForExecution(
+/**
+ * Keeps making changes until the trigger runs, and returns that execution.
+ * With n8n's default durable poll cursors the activation poll persists nothing
+ * when it emits nothing, so the first scheduled tick is the one that seeds, and a
+ * change made before it becomes part of the seed. The REST API does not say when
+ * that tick has happened, so one change after publication is not enough.
+ */
+export async function changeUntilExecution(
 	suite: OAuth2Suite,
 	n8nUrl: string,
 	workflowId: string,
 	label: string,
-	timeoutMs = 150_000,
+	makeChange: (attempt: number) => Promise<void>,
+	changeEveryMs = 20_000,
+	timeoutMs = 240_000,
 ): Promise<Execution> {
+	let attempt = 0;
+	let nextChangeAt = 0;
 	return await waitFor(
 		label,
 		async () => {
+			if (Date.now() >= nextChangeAt) {
+				nextChangeAt = Date.now() + changeEveryMs;
+				await makeChange(++attempt);
+			}
 			try {
 				const execution = await latestExecution(n8nUrl, suite.apiKey, workflowId);
 				return ['success', 'error', 'failed', 'crashed'].includes(execution.status)
