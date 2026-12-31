@@ -97,7 +97,7 @@ describe('Nextcloud News Trigger credential routing', () => {
 						{
 							id: 67,
 							url: 'http://localhost/feed.xml',
-							title: 'Tech feed',
+							title: 'Tech Feed',
 						},
 					],
 				},
