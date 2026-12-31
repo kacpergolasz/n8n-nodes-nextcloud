@@ -1,7 +1,7 @@
 ---
 change_id: http-errors-leave-through-the-success-output
 title: HTTP errors leave through the success output
-status: implementing
+status: implemented
 created: 2026-12-31
 updated: 2026-12-31
 archived_at: null
