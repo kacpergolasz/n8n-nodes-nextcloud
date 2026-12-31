@@ -832,7 +832,13 @@ describe('NextcloudCalendar refused operations through execute', () => {
 			continueOnFail: true,
 		});
 		expect(output[0]).toEqual([
-			{ json: { error: expect.any(String), statusCode: 403 }, pairedItem: { item: 0 } },
+			{
+				json: {
+					error: 'Request failed with status code 403',
+					details: { statusCode: 403 },
+				},
+				pairedItem: { item: 0 },
+			},
 		]);
 	});
 	const deleteItem = (eventId: string) => ({
@@ -860,7 +866,13 @@ describe('NextcloudCalendar refused operations through execute', () => {
 
 		const { output } = await runExecute(node, { items, replies, continueOnFail: true });
 		expect(output[0]).toEqual([
-			{ json: { error: expect.any(String), statusCode: 412 }, pairedItem: { item: 0 } },
+			{
+				json: {
+					error: 'Request failed with status code 412',
+					details: { statusCode: 412 },
+				},
+				pairedItem: { item: 0 },
+			},
 		]);
 	});
 
@@ -871,11 +883,20 @@ describe('NextcloudCalendar refused operations through execute', () => {
 			continueOnFail: true,
 		});
 
-		expect(output[0]).toMatchObject([
-			{ json: { eventId: 'first', deleted: true }, pairedItem: { item: 0 } },
-			{ json: { statusCode: 403 }, pairedItem: { item: 1 } },
-			{ json: { eventId: 'last', deleted: true }, pairedItem: { item: 2 } },
+		expect(output[0].map((item) => item.pairedItem)).toEqual([
+			{ item: 0 },
+			{ item: 1 },
+			{ item: 2 },
 		]);
+		expect(output[0][0].json).toMatchObject({ eventId: 'first', deleted: true });
+		expect(output[0][1]).toEqual({
+			json: {
+				error: 'Request failed with status code 403',
+				details: { statusCode: 403 },
+			},
+			pairedItem: { item: 1 },
+		});
+		expect(output[0][2].json).toMatchObject({ eventId: 'last', deleted: true });
 	});
 
 	it('a 404 is reported as Event not found', async () => {
@@ -885,7 +906,20 @@ describe('NextcloudCalendar refused operations through execute', () => {
 			continueOnFail: true,
 		});
 
-		expect(output[0][0].json).toEqual({ error: 'Event not found (404)', statusCode: 404 });
+		expect(output[0][0]).toEqual({
+			json: { error: 'Event not found (404)', details: { statusCode: 404 } },
+			pairedItem: { item: 0 },
+		});
+	});
+
+	it('an error without a status code has only error', async () => {
+		const { output } = await runExecute(node, {
+			items: [deleteItem(EVENT_ID)],
+			replies: [new Error('network down')],
+			continueOnFail: true,
+		});
+
+		expect(output[0]).toEqual([{ json: { error: 'network down' }, pairedItem: { item: 0 } }]);
 	});
 
 	it('get fails on an empty reply', async () => {

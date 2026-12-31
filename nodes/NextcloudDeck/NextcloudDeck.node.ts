@@ -6,6 +6,7 @@ import type {
 } from 'n8n-workflow';
 import { NodeApiError, NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
 
+import { errorOutputItem } from '../shared/errorOutputItem';
 import { toScrubSecretsInput } from '../shared/nextcloudCredentials';
 import { getCredentials } from './GenericFunctions';
 import { nodeApiErrorPayload, parseRequiredString } from '../shared/parse';
@@ -198,13 +199,7 @@ export class NextcloudDeck implements INodeType {
 				const message = formatDeckAccessErrorMessage(statusCode, scrubbedMessage);
 
 				if (this.continueOnFail()) {
-					returnData.push({
-						json: {
-							error: message,
-							...(statusCode !== undefined ? { statusCode } : {}),
-						},
-						pairedItem: { item: i },
-					});
+					returnData.push(errorOutputItem(message, statusCode, i));
 					continue;
 				}
 				throw new NodeApiError(

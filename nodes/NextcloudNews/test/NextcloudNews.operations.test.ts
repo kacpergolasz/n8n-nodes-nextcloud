@@ -56,6 +56,10 @@ function locator(value: string | number) {
 	return { mode: 'id', value: String(value) };
 }
 
+function httpError(statusCode: number): Error {
+	return Object.assign(new Error(`Request failed with status code ${statusCode}`), { statusCode });
+}
+
 function emptyLocator() {
 	return { mode: 'list', value: '' };
 }
@@ -135,6 +139,34 @@ function expectedOutput(items: Array<{ json: unknown; pairedItem?: unknown }>) {
 
 describe('NextcloudNews operations through execute', () => {
 	const node = new NextcloudNews();
+
+	it('a refused folder delete continues on fail with the error output item', async () => {
+		const items = [
+			{
+				params: { resource: 'folder', operation: 'delete', folder: locator(999999999) },
+			},
+		];
+
+		await expect(runExecute(node, { items, replies: [httpError(404)] })).rejects.toMatchObject({
+			name: 'NodeApiError',
+			httpCode: '404',
+		});
+
+		const { output } = await runExecute(node, {
+			items,
+			replies: [httpError(404)],
+			continueOnFail: true,
+		});
+		expect(output[0]).toEqual([
+			{
+				json: {
+					error: 'Not found or access denied (404). Verify the folder, feed, and item ids.',
+					details: { statusCode: 404 },
+				},
+				pairedItem: { item: 0 },
+			},
+		]);
+	});
 
 	it('folder create posts a name per item and returns the parsed folder', async () => {
 		const { output, requests } = await runExecute(node, {

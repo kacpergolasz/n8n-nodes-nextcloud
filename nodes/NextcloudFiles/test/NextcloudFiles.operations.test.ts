@@ -1316,8 +1316,13 @@ describe('NextcloudFiles refused and invalid operations through execute', () => 
 			replies: refused.replies,
 			continueOnFail: true,
 		});
+		const message =
+			refused.replies[0] instanceof Error ? 'Files API request failed: 403' : 'Refused by server';
 		expect(output[0]).toEqual([
-			{ json: { error: expect.any(String), statusCode: 403 }, pairedItem: { item: 0 } },
+			{
+				json: { error: message, details: { statusCode: 403 } },
+				pairedItem: { item: 0 },
+			},
 		]);
 	});
 
