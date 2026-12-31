@@ -365,8 +365,8 @@ export async function runPoll(
 }
 
 export async function runListSearch<Result>(
-	fn: (this: ILoadOptionsFunctions) => Promise<Result>,
-	input: { replies: FakeReply[]; currentParams?: Record<string, unknown> },
+	fn: (this: ILoadOptionsFunctions, filter?: string) => Promise<Result>,
+	input: { replies: FakeReply[]; currentParams?: Record<string, unknown>; filter?: string },
 ): Promise<{ result: Result; requests: RecordedRequest[] }> {
 	const requests: RecordedRequest[] = [];
 	const binaryCalls: RecordedBinaryCall[] = [];
@@ -407,7 +407,7 @@ export async function runListSearch<Result>(
 	};
 
 	const result = await runStrict(input.replies, state, async () =>
-		fn.call(context as unknown as ILoadOptionsFunctions),
+		fn.call(context as unknown as ILoadOptionsFunctions, input.filter),
 	);
 	return { result, requests };
 }

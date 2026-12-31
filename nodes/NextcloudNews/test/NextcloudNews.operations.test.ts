@@ -840,6 +840,42 @@ describe('NextcloudNews pickers through listSearch', () => {
 		});
 	});
 
+	it('getFolders narrows by the typed text, ignoring case and surrounding spaces', async () => {
+		const { result } = await runListSearch(getFolders, {
+			replies: [foldersListRaw],
+			currentParams: {},
+			filter: '  folder one ',
+		});
+
+		const expected = foldersList
+			.filter((folder) => folder.name.toLowerCase().includes('folder one'))
+			.map((folder) => ({ name: folder.name, value: String(folder.id) }));
+		expect(expected.length).toBeGreaterThanOrEqual(1);
+		expect(result).toEqual({ results: expected });
+	});
+
+	it('getFolders returns no results when the typed text matches nothing', async () => {
+		const { result } = await runListSearch(getFolders, {
+			replies: [foldersListRaw],
+			currentParams: {},
+			filter: 'no-such-folder',
+		});
+
+		expect(result).toEqual({ results: [] });
+	});
+
+	it('getFolders keeps every folder when the filter is empty', async () => {
+		const { result } = await runListSearch(getFolders, {
+			replies: [foldersListRaw],
+			currentParams: {},
+			filter: '',
+		});
+
+		expect(result).toEqual({
+			results: foldersList.map((folder) => ({ name: folder.name, value: String(folder.id) })),
+		});
+	});
+
 	it('getFeeds lists all feeds with string values', async () => {
 		const { result, requests } = await runListSearch(getFeeds, {
 			replies: [feedsListRaw],
@@ -872,6 +908,58 @@ describe('NextcloudNews pickers through listSearch', () => {
 					value: String(feed.id),
 				})),
 		});
+	});
+
+	it('getFeeds narrows by the typed text, ignoring case and surrounding spaces', async () => {
+		const { result } = await runListSearch(getFeeds, {
+			replies: [feedsListRaw],
+			currentParams: {},
+			filter: '  FEED two ',
+		});
+
+		const expected = feedsList
+			.filter((feed) => feed.title.toLowerCase().includes('feed two'))
+			.map((feed) => ({ name: feed.title, value: String(feed.id) }));
+		expect(expected.length).toBeGreaterThanOrEqual(1);
+		expect(result).toEqual({ results: expected });
+	});
+
+	it('getFeeds returns no results when the typed text matches nothing', async () => {
+		const { result } = await runListSearch(getFeeds, {
+			replies: [feedsListRaw],
+			currentParams: {},
+			filter: 'no-such-feed',
+		});
+
+		expect(result).toEqual({ results: [] });
+	});
+
+	it('getFeeds keeps every feed when the filter is empty', async () => {
+		const { result } = await runListSearch(getFeeds, {
+			replies: [feedsListRaw],
+			currentParams: {},
+			filter: '   ',
+		});
+
+		expect(result).toEqual({
+			results: feedsList.map((feed) => ({ name: feed.title, value: String(feed.id) })),
+		});
+	});
+
+	it('getFeeds combines the selected folder with the typed text', async () => {
+		const { result } = await runListSearch(getFeeds, {
+			replies: [feedsListRaw],
+			currentParams: { folderFilter: locator(folderOne.id) },
+			filter: 'feed one',
+		});
+
+		const expected = feedsList
+			.filter(
+				(feed) => feed.folderId === folderOne.id && feed.title.toLowerCase().includes('feed one'),
+			)
+			.map((feed) => ({ name: feed.title, value: String(feed.id) }));
+		expect(expected.length).toBeGreaterThanOrEqual(1);
+		expect(result).toEqual({ results: expected });
 	});
 
 	it('getFeeds names a feed without a title by its url', async () => {

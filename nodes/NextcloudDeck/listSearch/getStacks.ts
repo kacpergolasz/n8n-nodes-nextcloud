@@ -7,8 +7,12 @@ import { nodeApiErrorPayload, parseLocatorParamValue } from '../../shared/parse'
 import { formatDeckAccessErrorMessage, getHttpStatusCode } from '../shared/httpStatus';
 import { scrubErrorMessage } from '../shared/scrubSecrets';
 import type { ScrubSecretsInput } from '../shared/scrubSecrets';
+import { toListSearchResult } from '../../shared/listSearch';
 
-export async function getStacks(this: ILoadOptionsFunctions): Promise<INodeListSearchResult> {
+export async function getStacks(
+	this: ILoadOptionsFunctions,
+	filter?: string,
+): Promise<INodeListSearchResult> {
 	try {
 		const boardValue = parseLocatorParamValue(this.getCurrentNodeParameter('board'));
 		if (!boardValue) {
@@ -17,9 +21,7 @@ export async function getStacks(this: ILoadOptionsFunctions): Promise<INodeListS
 
 		const boardId = resolveBoardId(boardValue);
 		const stacks = await loadStacks(this, boardId);
-		return {
-			results: stacks.map((stack) => ({ name: stack.name, value: stack.value })),
-		};
+		return toListSearchResult(stacks, filter);
 	} catch (error) {
 		let secrets: ScrubSecretsInput | undefined;
 		try {

@@ -7,13 +7,15 @@ import { nodeApiErrorPayload } from '../../shared/parse';
 import { formatNewsAccessErrorMessage, getHttpStatusCode } from '../shared/httpStatus';
 import { scrubErrorMessage } from '../shared/scrubSecrets';
 import type { ScrubSecretsInput } from '../shared/scrubSecrets';
+import { toListSearchResult } from '../../shared/listSearch';
 
-export async function getFolders(this: ILoadOptionsFunctions): Promise<INodeListSearchResult> {
+export async function getFolders(
+	this: ILoadOptionsFunctions,
+	filter?: string,
+): Promise<INodeListSearchResult> {
 	try {
 		const folders = await loadFolders(this);
-		return {
-			results: folders.map((folder) => ({ name: folder.name, value: folder.value })),
-		};
+		return toListSearchResult(folders, filter);
 	} catch (error) {
 		let secrets: ScrubSecretsInput | undefined;
 		try {

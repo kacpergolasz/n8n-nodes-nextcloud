@@ -7,13 +7,15 @@ import { nodeApiErrorPayload } from '../../shared/parse';
 import { formatDeckAccessErrorMessage, getHttpStatusCode } from '../shared/httpStatus';
 import { scrubErrorMessage } from '../shared/scrubSecrets';
 import type { ScrubSecretsInput } from '../shared/scrubSecrets';
+import { toListSearchResult } from '../../shared/listSearch';
 
-export async function getBoards(this: ILoadOptionsFunctions): Promise<INodeListSearchResult> {
+export async function getBoards(
+	this: ILoadOptionsFunctions,
+	filter?: string,
+): Promise<INodeListSearchResult> {
 	try {
 		const boards = await loadBoards(this);
-		return {
-			results: boards.map((board) => ({ name: board.name, value: board.value })),
-		};
+		return toListSearchResult(boards, filter);
 	} catch (error) {
 		let secrets: ScrubSecretsInput | undefined;
 		try {
