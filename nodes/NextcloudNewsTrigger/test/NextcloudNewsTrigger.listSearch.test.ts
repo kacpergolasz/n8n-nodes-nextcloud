@@ -93,18 +93,16 @@ describe('NextcloudNewsTrigger pickers through listSearch', () => {
 	});
 
 	it('getFeeds combines the selected folder with the typed text', async () => {
+		const [inFolder] = feedsListRaw.feeds;
+		// Same folder, other name: only the typed text can leave it out.
+		const otherName = { ...inFolder, id: 999, title: 'Unrelated' };
 		const { result } = await runListSearch(getFeeds, {
-			replies: [feedsListRaw],
+			replies: [{ ...feedsListRaw, feeds: [...feedsListRaw.feeds, otherName] }],
 			currentParams: { folder: folderOne.id },
-			filter: 'feed one',
+			// Matches both recorded feeds: only the folder can leave the second one out.
+			filter: 'e2e news feed',
 		});
 
-		const expected = feeds.filter(
-			(feed, index) =>
-				feedsListRaw.feeds[index].folderId === folderOne.id &&
-				feed.name.toLowerCase().includes('feed one'),
-		);
-		expect(expected.length).toBeGreaterThanOrEqual(1);
-		expect(result).toEqual({ results: expected });
+		expect(result).toEqual({ results: [feeds[0]] });
 	});
 });

@@ -947,19 +947,17 @@ describe('NextcloudNews pickers through listSearch', () => {
 	});
 
 	it('getFeeds combines the selected folder with the typed text', async () => {
+		const [inFolder] = feedsList;
+		// Same folder, other name: only the typed text can leave it out.
+		const otherName = { ...inFolder, id: 999, title: 'Unrelated' };
 		const { result } = await runListSearch(getFeeds, {
-			replies: [feedsListRaw],
+			replies: [{ ...feedsListRaw, feeds: [...feedsListRaw.feeds, otherName] }],
 			currentParams: { folderFilter: locator(folderOne.id) },
-			filter: 'feed one',
+			// Matches both recorded feeds: only the folder can leave the second one out.
+			filter: 'e2e news feed',
 		});
 
-		const expected = feedsList
-			.filter(
-				(feed) => feed.folderId === folderOne.id && feed.title.toLowerCase().includes('feed one'),
-			)
-			.map((feed) => ({ name: feed.title, value: String(feed.id) }));
-		expect(expected.length).toBeGreaterThanOrEqual(1);
-		expect(result).toEqual({ results: expected });
+		expect(result).toEqual({ results: [{ name: inFolder.title, value: String(inFolder.id) }] });
 	});
 
 	it('getFeeds names a feed without a title by its url', async () => {
