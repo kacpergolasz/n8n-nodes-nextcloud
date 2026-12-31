@@ -29,6 +29,8 @@ objects whose href does not end in `.ics`.
 - With After and/or Before set, Get Many returns every event that overlaps the window, including TZID events
   and events already running at After.
 - With both set, a recurring event yields one item per occurrence in the window, with `recurrence_id`.
+- With only one set, a matching recurring event makes the item fail with a message asking for both. The node
+  never invents a bound (Kacper, PR thread Q1).
 - Filtered results are ordered by start, and Limit applies to that order.
 - Calendar objects without the `.ics` suffix are listed, and their `eventId` works with Get, Update, Delete.
 - The #121 test is unskipped and passes; `npm run lint`, `lint:safety`, `test`, `build` and the live e2e
@@ -83,7 +85,7 @@ Events that overlap the window are all returned, in start order.
 
 **Intent**: Drop the client-side `DTSTART` filter. When a bound is set, sort by start and then apply Limit.
 
-**Contract**: Sort key is `max(start instant, After)`, so an event or series that began earlier does not push
+**Contract**: Sort key is `max(start instant, After)`, so an event that began earlier does not push
 upcoming ones out of the Limit. Start comes from the `VEVENT` without `RECURRENCE-ID` (else the first), and
 that same `VEVENT` is the one projected. Ties keep server order. Unfiltered path unchanged.
 
@@ -128,7 +130,7 @@ event running across After, one inside and one outside the window, using the sha
 
 ### Overview
 
-With both bounds set, recurring events are expanded by the server.
+With both bounds set, recurring events are expanded by the server. With one, they are an error.
 
 ### Changes Required:
 
@@ -137,12 +139,15 @@ With both bounds set, recurring events are expanded by the server.
 **File**: `nodes/NextcloudCalendar/resources/event/getAll.ts`
 
 **Intent**: After the query, collect resources with `RRULE`, `RDATE` or `RECURRENCE-ID` and fetch them again
-expanded. Skip the request when there are none or a bound is missing.
+expanded. Skip the request when there are none. When there are some and a bound is missing, throw before
+sorting or Limit.
 
 **Contract**: One `REPORT` `calendar-multiget` with the hrefs as received and
 `<cal:calendar-data><cal:expand start end/></cal:calendar-data>`, the same stamps as the `time-range`.
 Non-recurring items keep their stored form. An expanded resource with no `VEVENT` yields no item. With one
-bound, a series is returned once, unexpanded, with `recurrence_rule` (provisional — PR thread Q1).
+bound and at least one recurring resource in the reply, the item fails with `Set both After and Before to
+include recurring events.` through the node's usual error path (so Continue On Fail applies). With one bound
+and no recurring resource, results are returned as in phase 1; unfiltered Get Many never fails this way.
 
 #### 2. Every VEVENT
 
@@ -160,17 +165,18 @@ apply to occurrences. Timed occurrences are UTC, without `start_tzid`.
 `resources/event/index.ts`, `README.md`
 
 **Intent**: Record a real expanded reply (E2E workflow with `record_replies`), test against it, extend the
-live test, and say that Update and Delete with an occurrence's `eventId` act on the whole series.
+live test. The After/Before help text says recurring events need both, and that Update and Delete with an
+occurrence's `eventId` act on the whole series.
 
 **Contract**: Live cases: a yearly all-day series that began years earlier, a TZID weekly series across a DST
-change, one excluded and one moved occurrence.
+change, one excluded and one moved occurrence, and the error for After only and for Before only.
 
 ### Success Criteria:
 
 #### Automated Verification:
 
-- Unit tests cover the multiget body, one item per occurrence, Limit after expansion and the no-recurrence
-  and one-bound paths: `npm test`
+- Unit tests cover the multiget body, one item per occurrence, Limit after expansion, the no-recurrence path,
+  and one bound with and without a recurring resource: `npm test`
 - Lint and build pass: `npm run lint`, `npm run lint:safety`, `npm run build`
 - Live e2e passes with the recurrence cases, and the fixture is recorded from Nextcloud, not hand-written
 
@@ -232,8 +238,9 @@ At most one extra request per item, only with both bounds and recurring events. 
 
 ## Migration Notes
 
-Filtered Get Many returns more items than before (overlapping events, occurrences) and in a new order. Say so
-in the release notes.
+Filtered Get Many returns more items than before (overlapping events, occurrences) and in a new order.
+Filtering with only After or only Before now fails when a recurring event matches. Say both in the release
+notes.
 
 ## References
 

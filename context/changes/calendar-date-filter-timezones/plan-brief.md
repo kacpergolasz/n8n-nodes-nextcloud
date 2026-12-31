@@ -15,7 +15,7 @@ order. Objects without `.ics` are never listed.
 ## Desired End State
 
 Filtered Get Many returns everything overlapping the window, one item per occurrence, ordered by start, with
-Limit applied last.
+Limit applied last. With only After or only Before, a matching recurring event is an error.
 
 **Complexity: MEDIUM.** One operation, but it involves CalDAV recurrence, time zones, a change in output shape
 and, for suffix-less objects, the three other event operations.
@@ -28,7 +28,7 @@ and, for suffix-less objects, the three other event operations.
 | Matching | Overlap, decided by the server | The client filter is what loses events. | Issue #121 |
 | Order and Limit | Sort by start (not before After), then Limit | Server order is not chronological, and old events must not fill the Limit. | Issue #121 / Plan |
 | Expansion | Second request for recurring resources only (R1) | Ordinary events keep their current output. | Profile A8 |
-| Only After or only Before | Series returned once, unexpanded (Q1, provisional) | Expansion needs both bounds, and inventing one would cut results silently. | Plan |
+| Only After or only Before | Error if a recurring event matches (Q1) | Bounds come from the workflow; the node assumes none. | Kacper |
 | Update / Delete | Act on the whole series; documented (R2) | Per-occurrence edits are a separate change. | Profile S2 |
 | Objects without `.ics` | Phase 3 of this change (Q2) | The issue names it, and it also loses events silently. | Kacper |
 
@@ -60,6 +60,7 @@ one item per `VEVENT` → sort → Limit.
 
 - Nextcloud 35 expands as the Sabre source reads; phase 2's live test checks it.
 - A series past 3500 instances makes the server refuse the expand.
+- Workflows that filter with one bound start failing once a recurring event matches (accepted, Q1).
 - Delete downstream of an expanded list removes the series on the first item and gets 404 on the rest.
 
 ## Success Criteria (Summary)
