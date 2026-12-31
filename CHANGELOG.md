@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Calendar: requests, and the credentials they carry, no longer go to another server when **Calendar** holds a full URL of that server.
 - Calendar Update: a **Timezone** with line breaks or ICS delimiters is rejected instead of being written into the event.
+- Files and Files Trigger folder pickers: a later page of cached folder names is only served to a credential with the same app password or access token, not to any credential with the same server URL and username.
 
 ### Fixed
 

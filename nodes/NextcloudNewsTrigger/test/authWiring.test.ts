@@ -1,7 +1,20 @@
+import type { IPollFunctions } from 'n8n-workflow';
+
 import { runListSearch, runPoll } from '../../shared/test/executeHarness';
 import { getFeeds } from '../listSearch/getFeeds';
 import { getFolders } from '../listSearch/getFolders';
 import { NextcloudNewsTrigger } from '../NextcloudNewsTrigger.node';
+
+const OAUTH_CREDENTIALS = {
+	baseUrl: 'https://cloud.example.com',
+	username: 'alice',
+	clientSecret: 'oauth-client-secret',
+	oauthTokenData: {
+		access_token: 'oauth-access-token',
+		refresh_token: 'oauth-refresh-token',
+	},
+};
+const OAUTH_SECRETS = ['oauth-client-secret', 'oauth-access-token', 'oauth-refresh-token'];
 
 function locator(value: string) {
 	return { mode: 'id', value };
@@ -107,5 +120,46 @@ describe('Nextcloud News Trigger credential routing', () => {
 		expect(requests).toHaveLength(1);
 		expect(requests[0].credentialName).toBe(credentialName);
 		expect(result.results).toEqual([{ name: 'Tech Feed', value: '67' }]);
+	});
+});
+
+describe('Nextcloud trigger picker errors under OAuth2', () => {
+	it.each([
+		['folders', getFolders],
+		['feeds', getFeeds],
+	])('%s redacts the tokens and client secret', async (_name, picker) => {
+		const error = await runListSearch(picker, {
+			currentParams: { authentication: 'oAuth2' },
+			credentials: OAUTH_CREDENTIALS,
+			replies: [new Error(`refused: ${OAUTH_SECRETS.join(' ')}`)],
+		}).then(
+			() => undefined,
+			(thrown: Error) => thrown,
+		);
+
+		expect(error?.message).toContain('[REDACTED]');
+		for (const secret of OAUTH_SECRETS) {
+			expect(error?.message).not.toContain(secret);
+		}
+	});
+});
+
+describe('Nextcloud trigger poll with a credential that cannot be loaded', () => {
+	it('reports the load failure as a NodeApiError', async () => {
+		const context = {
+			getMode: () => 'trigger',
+			getNodeParameter: (_name: string, fallback?: unknown) => fallback,
+			getCredentials: async () => {
+				throw new Error('credential store unavailable');
+			},
+			getWorkflowStaticData: () => ({}),
+			getNode: () => ({ name: 'trigger', type: 'trigger', typeVersion: 1, parameters: {} }),
+		};
+
+		const poll = new NextcloudNewsTrigger().poll;
+		await expect(poll.call(context as unknown as IPollFunctions)).rejects.toMatchObject({
+			name: 'NodeApiError',
+			message: expect.stringContaining('credential store unavailable'),
+		});
 	});
 });

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { IDataObject } from 'n8n-workflow';
 
 import type { FilesClient } from './files.client';
@@ -123,10 +124,16 @@ export function buildPathListSearchCacheKey(
 	operation?: string,
 	filter?: string,
 ): string {
+	// A cached page is returned without asking Nextcloud, so only a holder of the
+	// same secret may hit it: the server URL and username are not proof of access.
+	const secret =
+		credentials.authentication === 'oAuth2' ? credentials.accessToken : credentials.appPassword;
+
 	return [
 		credentials.credentialName,
 		credentials.baseUrl,
 		credentials.username,
+		createHash('sha256').update(secret, 'utf8').digest('hex'),
 		resource ?? '',
 		operation ?? '',
 		filter?.trim() ?? '',
