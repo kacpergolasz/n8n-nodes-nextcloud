@@ -20,7 +20,7 @@ Security, tests and correctness/conventions were each reviewed by a separate sub
 
 ## Change checks
 
-- Review PR #206: OK.
+- Review PR #206: OK before this review's fixes. After them, one LOOK line: `nodes/NextcloudNewsTrigger/test/authWiring.test.ts` also passes on the old code. Correct: its new cases cover scrubbing and the bootstrap guard, which the News code already had. Each fails when that code is removed. The production fix is covered by the Files Trigger cache tests, which fail on the old code.
 - Phase PR #205: one LOOK line, "these changed tests also pass on the old code". Answer, per file:
 
 | File | Why passing on old code is correct |
