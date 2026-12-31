@@ -155,7 +155,7 @@ None required.
 
 #### Automated
 
-- [x] 1.1 Tests pass, including match, no match and empty filter for all seven methods: `npm test`
-- [x] 1.2 Lint passes: `npm run lint`
-- [x] 1.3 Safety lint passes: `npm run lint:safety`
-- [x] 1.4 Build passes: `npm run build`
+- [x] 1.1 Tests pass, including match, no match and empty filter for all seven methods: `npm test` — e5c1673
+- [x] 1.2 Lint passes: `npm run lint` — e5c1673
+- [x] 1.3 Safety lint passes: `npm run lint:safety` — e5c1673
+- [x] 1.4 Build passes: `npm run build` — e5c1673
