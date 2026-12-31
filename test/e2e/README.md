@@ -56,4 +56,6 @@ The `e2e` GitHub workflow (`.github/workflows/e2e.yml`) runs this suite on pull 
 - Nextcloud seeds a welcome event in the default calendar, so "Get Many" returns more than
   the event the test created.
 - Polling trigger tests activate a workflow polling every minute: activation seeds state
-  immediately, then the change made afterwards fires on the next tick.
+  immediately, then the change made afterwards fires on the next tick. The e2e stack disables
+  durable poll cursors (`N8N_POLLER_DURABLE_CURSORS_ENABLED=false`) so the activation seed
+  persists in workflow static data; durable cursor staging does not commit the activation poll.
