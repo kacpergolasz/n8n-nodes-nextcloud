@@ -41,7 +41,7 @@ Nextcloud 35.0.4): a JSON list of cards. It confirms the cause found in the plan
 | Out of scope (Move output, `parseEmpty` rename, ACL e2e, retries) | Respected |
 
 Design pattern (`none`, existing Repository pattern):
-- **D1** MET: `reorderCard` returns `parseEmpty(...)` (`DeckCard.repository.ts:257`), and no reorder-specific schema exists.
+- **D1** MET: `reorderCard` returns `parseEmpty(...)` (`DeckCard.repository.ts:257-261`), and no reorder-specific schema exists.
 - **D2** MET: `apiResult.test.ts` "accepts a non-empty array body".
 - **D3** MET: `apiResult.test.ts` "rejects a string body with a readable message that does not echo it".
 - **D4** MET: `NextcloudDeck.operations.test.ts`, the two `(#118)` cases. Both fail when `apiResult.ts` is reset to `main`'s version (checked).
