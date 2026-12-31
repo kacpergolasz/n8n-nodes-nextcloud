@@ -79,6 +79,7 @@ describe('NextcloudFiles credential resolution', () => {
 			rawCredentialsFor(credentialName),
 		);
 		const context = {
+			getInputData: () => [{ json: {} }],
 			getNodeParameter: vi.fn((name: string, _index: number, defaultValue?: string) =>
 				name === 'authentication' ? authentication : defaultValue,
 			),
@@ -131,12 +132,12 @@ describe('Nextcloud Files trigger compatibility', () => {
 			rawCredentialsFor(credentialName),
 		);
 		const context = {
-			getNodeParameter: vi.fn((name: string, _index: number, defaultValue?: unknown) =>
-				name === 'authentication' ? defaultValue : undefined,
+			getNodeParameter: vi.fn((name: string, fallback?: unknown) =>
+				name === 'authentication' ? fallback : undefined,
 			),
 			getCredentials: getCredentialsMock,
 			helpers: { httpRequestWithAuthentication },
-		} as unknown as IExecuteFunctions;
+		} as unknown as ILoadOptionsFunctions;
 
 		const credentials = await getCredentials(context);
 		const client = await createFilesClient(context);

@@ -33,6 +33,16 @@ const CREDENTIALS: NextcloudCredentialData = {
 	appPassword: 'secret-token',
 };
 
+const OAUTH2_CREDENTIALS: NextcloudCredentialData = {
+	authentication: 'oAuth2',
+	credentialName: 'nextcloudOAuth2Api',
+	baseUrl: 'https://cloud.example.com',
+	username: 'alice',
+	clientSecret: 'oauth-client-secret',
+	accessToken: 'oauth-access-token',
+	refreshToken: 'oauth-refresh-token',
+};
+
 function fileEntry(path: string, overrides: Partial<DirectoryEntry> = {}): DirectoryEntry {
 	const basename = path.split('/').pop() ?? path;
 
@@ -62,6 +72,7 @@ type PollContextOptions = {
 	staticData?: IDataObject;
 	folderToWatch?: string;
 	events?: string[];
+	bootstrapError?: string;
 };
 
 function createPollContext(options: PollContextOptions = {}): IPollFunctions {
@@ -71,6 +82,9 @@ function createPollContext(options: PollContextOptions = {}): IPollFunctions {
 		getMode: () => options.mode ?? 'trigger',
 		getNodeParameter: (name: string) => {
 			if (name === 'folderToWatch') {
+				if (options.bootstrapError) {
+					throw new Error(options.bootstrapError);
+				}
 				return { mode: 'id', value: options.folderToWatch ?? '/Documents' };
 			}
 			if (name === 'event') {
@@ -293,6 +307,45 @@ describe('runDirectoryPoll', () => {
 		const debugMessage = String(vi.mocked(context.logger.debug).mock.calls[0]?.[0] ?? '');
 		expect(debugMessage).not.toContain('secret-token');
 		expect(debugMessage).toContain('[REDACTED]');
+	});
+
+	it('scrubs OAuth2 secrets from a bootstrap failure', async () => {
+		vi.mocked(getCredentials).mockResolvedValue(OAUTH2_CREDENTIALS);
+		const context = createPollContext({
+			bootstrapError:
+				`bootstrap failed with ${OAUTH2_CREDENTIALS.accessToken} ` +
+				`${OAUTH2_CREDENTIALS.refreshToken} ${OAUTH2_CREDENTIALS.clientSecret}`,
+		});
+
+		const error = await runDirectoryPoll(context).catch((err: unknown) => err);
+		const message = error instanceof Error ? error.message : String(error);
+
+		expect(message).toContain('[REDACTED]');
+		expect(message).not.toContain(OAUTH2_CREDENTIALS.accessToken);
+		expect(message).not.toContain(OAUTH2_CREDENTIALS.refreshToken);
+		expect(message).not.toContain(OAUTH2_CREDENTIALS.clientSecret);
+	});
+
+	it('scrubs OAuth2 secrets from a listing failure', async () => {
+		vi.mocked(getCredentials).mockResolvedValue(OAUTH2_CREDENTIALS);
+		const existing = fileEntry('/Documents/existing.pdf', { etag: '"existing"' });
+		const staticData = initializedStaticData([existing]);
+		vi.mocked(loadDirectoryListing).mockRejectedValue(
+			new Error(
+				`listing failed with ${OAUTH2_CREDENTIALS.accessToken} ` +
+					`${OAUTH2_CREDENTIALS.refreshToken} ${OAUTH2_CREDENTIALS.clientSecret}`,
+			),
+		);
+
+		const context = createPollContext({ staticData });
+		const result = await runDirectoryPoll(context);
+
+		expect(result).toBeNull();
+		const debugMessage = String(vi.mocked(context.logger.debug).mock.calls[0]?.[0] ?? '');
+		expect(debugMessage).toContain('[REDACTED]');
+		expect(debugMessage).not.toContain(OAUTH2_CREDENTIALS.accessToken);
+		expect(debugMessage).not.toContain(OAUTH2_CREDENTIALS.refreshToken);
+		expect(debugMessage).not.toContain(OAUTH2_CREDENTIALS.clientSecret);
 	});
 
 	it('keeps prior snapshot when a successful listing is empty after initialization', async () => {

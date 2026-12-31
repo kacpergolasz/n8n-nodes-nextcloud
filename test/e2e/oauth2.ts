@@ -1,7 +1,7 @@
 /* eslint-disable @n8n/community-nodes/no-hardcoded-secrets -- dev-only e2e harness, never published (package files: dist) */
 import { inject } from 'vitest';
 
-import { Session } from './http';
+import { Session, waitFor } from './http';
 import {
 	callWebhook,
 	createAndPublish,
@@ -46,6 +46,25 @@ export function appNode(
 		parameters: { authentication: auth, ...parameters },
 		credentials: { [auth === 'oAuth2' ? 'nextcloudOAuth2Api' : 'nextcloudApi']: credential },
 	};
+}
+
+/** Polling trigger node, polling every minute (n8n's minimum interval). */
+export function triggerNode(
+	name: string,
+	type: string,
+	auth: Auth,
+	credential: Credential,
+	parameters: Record<string, unknown>,
+	position: number,
+) {
+	return appNode(
+		name,
+		type,
+		auth,
+		credential,
+		{ pollTimes: { item: [{ mode: 'everyMinute' }] }, ...parameters },
+		position,
+	);
 }
 
 /** Webhook -> nodes, chained in order, answering with the last node. */
@@ -185,6 +204,70 @@ export async function setupOAuth2Suite(
 	};
 	suite.refreshSecrets();
 	return suite;
+}
+
+export type WorkflowPublicationStatus = {
+	status: 'in_progress' | 'published' | 'partial' | 'failed' | 'not_published';
+	liveVersionId?: string | null;
+	pendingVersionId?: string | null;
+	triggers?: Array<{ nodeId?: string; status: string; errorMessage?: string | null }>;
+};
+
+/**
+ * Activation via the REST API publishes through the async outbox, so wait until
+ * the version's triggers (and their activation seed poll) are live before
+ * creating the change the trigger should see.
+ */
+export async function waitForWorkflowPublished(
+	suite: OAuth2Suite,
+	workflowId: string,
+	versionId: string,
+	timeoutMs = 60_000,
+): Promise<void> {
+	await waitFor(
+		`workflow ${workflowId} publication`,
+		async () => {
+			const response = await suite.n8n.json<
+				({ data?: WorkflowPublicationStatus } & WorkflowPublicationStatus)
+			>(`/rest/workflows/${workflowId}/publication-status`);
+			const status = response.data ?? response;
+			if (status.status === 'failed' || status.status === 'partial') {
+				throw new Error(
+					`workflow publication ${status.status}: ${JSON.stringify(status.triggers ?? [])}`,
+				);
+			}
+			const liveMatches =
+				status.liveVersionId === undefined || status.liveVersionId === versionId;
+			return status.status === 'published' && liveMatches ? true : undefined;
+		},
+		timeoutMs,
+		1_000,
+	);
+}
+
+/** Wait for the active workflow's first finished poll-trigger execution. */
+export async function waitForExecution(
+	suite: OAuth2Suite,
+	n8nUrl: string,
+	workflowId: string,
+	label: string,
+	timeoutMs = 150_000,
+): Promise<Execution> {
+	return await waitFor(
+		label,
+		async () => {
+			try {
+				const execution = await latestExecution(n8nUrl, suite.apiKey, workflowId);
+				return ['success', 'error', 'failed', 'crashed'].includes(execution.status)
+					? execution
+					: undefined;
+			} catch {
+				return undefined;
+			}
+		},
+		timeoutMs,
+		2_000,
+	);
 }
 
 export async function runWorkflow(

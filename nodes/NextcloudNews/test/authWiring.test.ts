@@ -62,6 +62,7 @@ describe('NextcloudNews credential resolution', () => {
 			rawCredentialsFor(credentialName),
 		);
 		const context = {
+			getInputData: () => [{ json: {} }],
 			getNodeParameter: vi.fn((name: string, _index: number, defaultValue?: unknown) =>
 				name === 'authentication' ? authentication : defaultValue,
 			),
@@ -113,6 +114,7 @@ describe('Nextcloud News OCS-APIRequest header', () => {
 	it('marks OAuth2 requests as API requests so Nextcloud CORS accepts bearer auth', async () => {
 		const httpRequestWithAuthentication = vi.fn(async () => ({ folders: [] }));
 		const context = {
+			getInputData: () => [{ json: {} }],
 			getNodeParameter: vi.fn((name: string, _index: number, defaultValue?: string) =>
 				name === 'authentication' ? 'oAuth2' : defaultValue,
 			),
@@ -140,12 +142,12 @@ describe('Nextcloud News trigger compatibility', () => {
 			rawCredentialsFor(credentialName),
 		);
 		const context = {
-			getNodeParameter: vi.fn((name: string, _index: number, defaultValue?: unknown) =>
-				name === 'authentication' ? defaultValue : undefined,
+			getNodeParameter: vi.fn((name: string, fallback?: unknown) =>
+				name === 'authentication' ? fallback : undefined,
 			),
 			getCredentials: getCredentialsMock,
 			helpers: { httpRequestWithAuthentication },
-		} as unknown as IExecuteFunctions;
+		} as unknown as ILoadOptionsFunctions;
 
 		const credentials = await getCredentials(context);
 		await newsRequest(context, 'GET', '/folders');

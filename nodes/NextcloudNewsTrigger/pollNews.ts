@@ -9,6 +9,7 @@ import type { NewsItem } from '../NextcloudNews/NewsInterface';
 import { itemToJson } from '../NextcloudNews/resources/shared/entityJson';
 import { scrubErrorMessage } from '../NextcloudNews/shared/scrubSecrets';
 import type { ScrubSecretsInput } from '../NextcloudNews/shared/scrubSecrets';
+import { toScrubSecretsInput } from '../shared/nextcloudCredentials';
 import { parseLocatorParamValue, parseRequiredBoolean } from '../shared/parse';
 import type { NextcloudRequestContext } from '../shared/requestContext';
 import {
@@ -595,7 +596,7 @@ export async function runNewsPoll(
 		async (error) => {
 			let secrets: ScrubSecretsInput | undefined;
 			try {
-				secrets = await getCredentials(context);
+				secrets = toScrubSecretsInput(await getCredentials(context));
 			} catch {
 				// ignore credential load failures while scrubbing
 			}
@@ -633,7 +634,7 @@ export async function runNewsPoll(
 		return handlePollListingFailure(context, {
 			isInitialized,
 			error,
-			scrubError: (err) => scrubErrorMessage(err, credentials),
+			scrubError: (err) => scrubErrorMessage(err, toScrubSecretsInput(credentials)),
 			logLabel: 'Nextcloud News Trigger',
 			softFail: {
 				mode: 'oneShotNotice',

@@ -154,9 +154,9 @@ None: saved workflows default to `basicAuth`.
 
 #### Automated
 
-- [ ] 1.1 Trigger, Files and Calendar tests pass
-- [ ] 1.2 Full unit suite passes
-- [ ] 1.3 Lint passes
-- [ ] 1.4 Safety lint passes
-- [ ] 1.5 Build succeeds
-- [ ] 1.6 Both triggers fire under OAuth2 in the labelled e2e workflow
+- [x] 1.1 Trigger, Files and Calendar tests pass — 3ed3395
+- [x] 1.2 Full unit suite passes — 3ed3395
+- [x] 1.3 Lint passes — 3ed3395
+- [x] 1.4 Safety lint passes — 3ed3395
+- [x] 1.5 Build succeeds — 3ed3395
+- [x] 1.6 Both triggers fire under OAuth2 in the labelled e2e workflow — 2e5ff5b

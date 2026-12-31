@@ -43,6 +43,16 @@ const CREDENTIALS: NextcloudCredentialData = {
 	appPassword: 'secret-token',
 };
 
+const OAUTH2_CREDENTIALS: NextcloudCredentialData = {
+	authentication: 'oAuth2',
+	credentialName: 'nextcloudOAuth2Api',
+	baseUrl: 'https://cloud.example.com',
+	username: 'alice',
+	clientSecret: 'oauth-client-secret',
+	accessToken: 'oauth-access-token',
+	refreshToken: 'oauth-refresh-token',
+};
+
 function article(id: number, overrides: Partial<NewsItem> = {}): NewsItem {
 	return {
 		id,
@@ -63,6 +73,7 @@ type PollContextOptions = {
 	unreadOnly?: boolean;
 	pageSize?: number;
 	maxPagesPerPoll?: number;
+	bootstrapError?: string;
 };
 
 function createPollContext(options: PollContextOptions = {}): IPollFunctions {
@@ -72,6 +83,9 @@ function createPollContext(options: PollContextOptions = {}): IPollFunctions {
 		getMode: () => options.mode ?? 'trigger',
 		getNodeParameter: (name: string) => {
 			if (name === 'folder') {
+				if (options.bootstrapError) {
+					throw new Error(options.bootstrapError);
+				}
 				if (options.bareLocatorValues) {
 					return options.folderId ?? '';
 				}
@@ -867,6 +881,57 @@ describe('runNewsPoll', () => {
 
 		expect(recovered).toBeNull();
 		expect(isPollErrorNoticeShown(staticData)).toBe(false);
+	});
+
+	it('scrubs OAuth2 secrets from a bootstrap failure', async () => {
+		vi.mocked(getCredentials).mockResolvedValue(OAUTH2_CREDENTIALS);
+		const error = await runNewsPoll(
+			createPollContext({
+				bootstrapError:
+					`bootstrap failed with ${OAUTH2_CREDENTIALS.accessToken} ` +
+					`${OAUTH2_CREDENTIALS.refreshToken} ${OAUTH2_CREDENTIALS.clientSecret}`,
+			}),
+		).catch((err: unknown) => err);
+		const message = error instanceof Error ? error.message : String(error);
+
+		expect(message).toContain('[REDACTED]');
+		expect(message).not.toContain(OAUTH2_CREDENTIALS.accessToken);
+		expect(message).not.toContain(OAUTH2_CREDENTIALS.refreshToken);
+		expect(message).not.toContain(OAUTH2_CREDENTIALS.clientSecret);
+	});
+
+	it('scrubs OAuth2 secrets from listing errors before and after initialization', async () => {
+		vi.mocked(getCredentials).mockResolvedValue(OAUTH2_CREDENTIALS);
+		const failure = new Error(
+			`listing failed with ${OAUTH2_CREDENTIALS.accessToken} ` +
+				`${OAUTH2_CREDENTIALS.refreshToken} ${OAUTH2_CREDENTIALS.clientSecret}`,
+		);
+		vi.mocked(newsRequest).mockRejectedValue(failure);
+
+		const preInit = await runNewsPoll(createPollContext({ staticData: {} })).catch(
+			(err: unknown) => err,
+		);
+		const preInitMessage = preInit instanceof Error ? preInit.message : String(preInit);
+		expect(preInitMessage).toContain('[REDACTED]');
+		expect(preInitMessage).not.toContain(OAUTH2_CREDENTIALS.accessToken);
+		expect(preInitMessage).not.toContain(OAUTH2_CREDENTIALS.refreshToken);
+		expect(preInitMessage).not.toContain(OAUTH2_CREDENTIALS.clientSecret);
+
+		const staticData = initializedStaticData([article(100)]);
+		const context = createPollContext({ staticData });
+		const result = await runNewsPoll(context);
+		const notice = result?.[0]?.[0]?.json;
+		expect(notice).toEqual({
+			event: 'pollError',
+			message: expect.stringContaining('[REDACTED]'),
+		});
+		const noticeText = JSON.stringify(notice);
+		expect(noticeText).not.toContain(OAUTH2_CREDENTIALS.accessToken);
+		expect(noticeText).not.toContain(OAUTH2_CREDENTIALS.refreshToken);
+		expect(noticeText).not.toContain(OAUTH2_CREDENTIALS.clientSecret);
+		const debugMessage = String(vi.mocked(context.logger.debug).mock.calls[0]?.[0] ?? '');
+		expect(debugMessage).toContain('[REDACTED]');
+		expect(debugMessage).not.toContain(OAUTH2_CREDENTIALS.accessToken);
 	});
 
 	it('throws when listing fails before initialization', async () => {
