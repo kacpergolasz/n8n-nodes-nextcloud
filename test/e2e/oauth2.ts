@@ -206,13 +206,52 @@ export async function setupOAuth2Suite(
 	return suite;
 }
 
+export type WorkflowPublicationStatus = {
+	status: 'in_progress' | 'published' | 'partial' | 'failed' | 'not_published';
+	liveVersionId?: string | null;
+	pendingVersionId?: string | null;
+	triggers?: Array<{ nodeId?: string; status: string; errorMessage?: string | null }>;
+};
+
+/**
+ * Activation via the REST API publishes through the async outbox, so wait until
+ * the version's triggers (and their activation seed poll) are live before
+ * creating the change the trigger should see.
+ */
+export async function waitForWorkflowPublished(
+	suite: OAuth2Suite,
+	workflowId: string,
+	versionId: string,
+	timeoutMs = 60_000,
+): Promise<void> {
+	await waitFor(
+		`workflow ${workflowId} publication`,
+		async () => {
+			const response = await suite.n8n.json<
+				({ data?: WorkflowPublicationStatus } & WorkflowPublicationStatus)
+			>(`/rest/workflows/${workflowId}/publication-status`);
+			const status = response.data ?? response;
+			if (status.status === 'failed' || status.status === 'partial') {
+				throw new Error(
+					`workflow publication ${status.status}: ${JSON.stringify(status.triggers ?? [])}`,
+				);
+			}
+			const liveMatches =
+				status.liveVersionId === undefined || status.liveVersionId === versionId;
+			return status.status === 'published' && liveMatches ? true : undefined;
+		},
+		timeoutMs,
+		1_000,
+	);
+}
+
 /** Wait for the active workflow's first finished poll-trigger execution. */
 export async function waitForExecution(
 	suite: OAuth2Suite,
 	n8nUrl: string,
 	workflowId: string,
 	label: string,
-	timeoutMs = 120_000,
+	timeoutMs = 150_000,
 ): Promise<Execution> {
 	return await waitFor(
 		label,

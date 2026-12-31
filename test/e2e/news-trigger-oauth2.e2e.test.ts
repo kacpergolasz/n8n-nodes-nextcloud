@@ -13,6 +13,7 @@ import {
 	setupOAuth2Suite,
 	triggerNode,
 	waitForExecution,
+	waitForWorkflowPublished,
 	type OAuth2Suite,
 } from './oauth2';
 
@@ -60,8 +61,9 @@ describe('Nextcloud News Trigger under OAuth2 (live n8n + Nextcloud)', () => {
 			],
 			connections: {},
 		};
-		const { id } = await createAndPublish(suite.n8n, workflow);
+		const { id, versionId } = await createAndPublish(suite.n8n, workflow);
 		try {
+			await waitForWorkflowPublished(suite, id, versionId);
 			const folder = await raw('POST', `${NEWS_API}/folders`, { name: folderName });
 			if (folder.status !== 200) {
 				throw new Error(`folder create failed: ${folder.status} ${JSON.stringify(folder.body)}`);

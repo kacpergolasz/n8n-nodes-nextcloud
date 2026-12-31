@@ -9,6 +9,7 @@ import {
 	setupOAuth2Suite,
 	triggerNode,
 	waitForExecution,
+	waitForWorkflowPublished,
 	type OAuth2Suite,
 } from './oauth2';
 
@@ -58,8 +59,9 @@ describe('Nextcloud Files Trigger under OAuth2 (live n8n + Nextcloud)', () => {
 			],
 			connections: {},
 		};
-		const { id } = await createAndPublish(suite.n8n, workflow);
+		const { id, versionId } = await createAndPublish(suite.n8n, workflow);
 		try {
+			await waitForWorkflowPublished(suite, id, versionId);
 			const put = await rawNextcloudRequest(
 				nextcloudUrl,
 				authHeader,
