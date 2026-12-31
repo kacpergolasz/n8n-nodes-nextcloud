@@ -159,4 +159,4 @@ None: saved workflows default to `basicAuth`.
 - [x] 1.3 Lint passes — 3ed3395
 - [x] 1.4 Safety lint passes — 3ed3395
 - [x] 1.5 Build succeeds — 3ed3395
-- [ ] 1.6 Both triggers fire under OAuth2 in the labelled e2e workflow
+- [x] 1.6 Both triggers fire under OAuth2 in the labelled e2e workflow — 2e5ff5b
