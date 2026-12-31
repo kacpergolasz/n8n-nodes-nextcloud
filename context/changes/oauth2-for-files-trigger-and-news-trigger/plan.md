@@ -94,7 +94,7 @@ Existing execute-context mocks without `getInputData` would be read as poll cont
 
 **Intent**: Show each trigger working in a real n8n with the OAuth2 credential.
 
-**Contract**: per trigger, activate a workflow polling every minute, then create the change (a file in a watched folder; a new feed with articles) and wait for the execution it causes; no fixed sleeps. Call the trigger's pickers through `dynamic-node-parameters` under OAuth2. Run the leak check on the execution data. Move the feed-file and raw-request helpers out of `action-responses.e2e.test.ts` so both suites share them.
+**Contract**: per trigger, activate a workflow polling every minute, then create the change (a file in a watched folder; a new feed with articles) and wait for the execution it causes; no fixed sleeps. Run n8n with its default poll settings; its first scheduled tick is the one that seeds, so keep making changes until the trigger runs (phase 1 review, F1). Call the trigger's pickers through `dynamic-node-parameters` under OAuth2. Run the leak check on the execution data. Move the feed-file and raw-request helpers out of `action-responses.e2e.test.ts` so both suites share them.
 
 #### 6. Docs
 
@@ -154,9 +154,9 @@ None: saved workflows default to `basicAuth`.
 
 #### Automated
 
-- [x] 1.1 Trigger, Files and Calendar tests pass — 3ed3395
-- [x] 1.2 Full unit suite passes — 3ed3395
-- [x] 1.3 Lint passes — 3ed3395
-- [x] 1.4 Safety lint passes — 3ed3395
-- [x] 1.5 Build succeeds — 3ed3395
+- [x] 1.1 Trigger, Files and Calendar tests pass — 054206c
+- [x] 1.2 Full unit suite passes — 054206c
+- [x] 1.3 Lint passes — 054206c
+- [x] 1.4 Safety lint passes — 054206c
+- [x] 1.5 Build succeeds — 054206c
 - [x] 1.6 Both triggers fire under OAuth2 in the labelled e2e workflow — 2e5ff5b

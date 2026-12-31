@@ -365,8 +365,13 @@ export async function runPoll(
 }
 
 export async function runListSearch<Result>(
-	fn: (this: ILoadOptionsFunctions) => Promise<Result>,
-	input: { replies: FakeReply[]; currentParams?: Record<string, unknown> },
+	fn: (this: ILoadOptionsFunctions, filter?: string, paginationToken?: string) => Promise<Result>,
+	input: {
+		replies: FakeReply[];
+		currentParams?: Record<string, unknown>;
+		credentials?: Record<string, unknown>;
+		paginationToken?: string;
+	},
 ): Promise<{ result: Result; requests: RecordedRequest[] }> {
 	const requests: RecordedRequest[] = [];
 	const binaryCalls: RecordedBinaryCall[] = [];
@@ -391,11 +396,12 @@ export async function runListSearch<Result>(
 		getNodeParameter,
 		getCurrentNodeParameter: (name: string, fallback?: unknown) =>
 			name in currentParams ? currentParams[name] : fallback,
-		getCredentials: async () => ({
-			baseUrl: BASE_URL,
-			username: USERNAME,
-			appPassword: APP_PASSWORD,
-		}),
+		getCredentials: async () =>
+			input.credentials ?? {
+				baseUrl: BASE_URL,
+				username: USERNAME,
+				appPassword: APP_PASSWORD,
+			},
 		getNode: () => ({
 			name: 'listSearch',
 			type: 'listSearch',
@@ -407,7 +413,7 @@ export async function runListSearch<Result>(
 	};
 
 	const result = await runStrict(input.replies, state, async () =>
-		fn.call(context as unknown as ILoadOptionsFunctions),
+		fn.call(context as unknown as ILoadOptionsFunctions, undefined, input.paginationToken),
 	);
 	return { result, requests };
 }

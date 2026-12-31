@@ -1,18 +1,14 @@
 import { inject } from 'vitest';
 
 import { createAndPublish, deleteWorkflow, describeFailure, type Execution } from './n8n';
-import {
-	basicAuthHeader,
-	publishFeedFile,
-	rawNextcloudRequest,
-} from './nextcloud';
+import { basicAuthHeader, publishFeedFile, rawNextcloudRequest } from './nextcloud';
 import {
 	ADMIN,
 	locator,
 	outputs,
 	setupOAuth2Suite,
+	changeUntilExecution,
 	triggerNode,
-	waitForExecution,
 	waitForWorkflowPublished,
 	type OAuth2Suite,
 } from './oauth2';
@@ -30,7 +26,7 @@ describe('Nextcloud News Trigger under OAuth2 (live n8n + Nextcloud)', () => {
 	let suite: OAuth2Suite;
 	const folderName = `E2E News Trigger ${runId}`;
 	let folderId: number;
-	let feedId: number;
+	const feedIds: number[] = [];
 	let execution: Execution;
 	let folderPicker: Array<{ name: string; value: string }>;
 	let feedPicker: Array<{ name: string; value: string }>;
@@ -70,18 +66,25 @@ describe('Nextcloud News Trigger under OAuth2 (live n8n + Nextcloud)', () => {
 			}
 			folderId = (folder.body as { folders: Array<{ id: number }> }).folders[0].id;
 
-			const feedUrl = publishFeedFile(
-				`e2e-news-trigger-${runId}.html`,
-				`E2E News Trigger feed ${runId}`,
-				`news-trigger-${runId}`,
+			execution = await changeUntilExecution(
+				suite,
+				n8nUrl,
+				id,
+				'news trigger execution',
+				async (attempt) => {
+					const tag = `news-trigger-${runId}-${attempt}`;
+					const feedUrl = publishFeedFile(
+						`e2e-${tag}.html`,
+						`E2E News Trigger feed ${runId} ${attempt}`,
+						tag,
+					);
+					const feed = await raw('POST', `${NEWS_API}/feeds`, { url: feedUrl, folderId });
+					if (feed.status !== 200) {
+						throw new Error(`feed create failed: ${feed.status} ${JSON.stringify(feed.body)}`);
+					}
+					feedIds.push((feed.body as { feeds: Array<{ id: number }> }).feeds[0].id);
+				},
 			);
-			const feed = await raw('POST', `${NEWS_API}/feeds`, { url: feedUrl, folderId });
-			if (feed.status !== 200) {
-				throw new Error(`feed create failed: ${feed.status} ${JSON.stringify(feed.body)}`);
-			}
-			feedId = (feed.body as { feeds: Array<{ id: number }> }).feeds[0].id;
-
-			execution = await waitForExecution(suite, n8nUrl, id, 'news trigger execution');
 		} finally {
 			await deleteWorkflow(suite.n8n, id);
 		}
@@ -123,9 +126,9 @@ describe('Nextcloud News Trigger under OAuth2 (live n8n + Nextcloud)', () => {
 		expect(execution.status, describeFailure(execution)).toBe('success');
 		const items = outputs(execution)['News Trigger'] ?? [];
 		expect(items.length).toBeGreaterThanOrEqual(3);
-		expect(items.map((item) => item.feedId)).toEqual(
-			items.map(() => feedId),
-		);
+		for (const item of items) {
+			expect(feedIds).toContain(item.feedId);
+		}
 		expect(items.map((item) => item.title)).toEqual(
 			expect.arrayContaining(['Item 1', 'Item 2', 'Item 3']),
 		);
@@ -138,7 +141,7 @@ describe('Nextcloud News Trigger under OAuth2 (live n8n + Nextcloud)', () => {
 	});
 
 	it('should list the new feed through getFeeds under OAuth2', () => {
-		expect(feedPicker.map((option) => option.value)).toContain(String(feedId));
+		expect(feedPicker.map((option) => option.value)).toContain(String(feedIds[0]));
 	});
 
 	it('should not expose tokens or the client secret in the execution data', () => {

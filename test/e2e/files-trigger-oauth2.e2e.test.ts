@@ -7,8 +7,8 @@ import {
 	locator,
 	outputs,
 	setupOAuth2Suite,
+	changeUntilExecution,
 	triggerNode,
-	waitForExecution,
 	waitForWorkflowPublished,
 	type OAuth2Suite,
 } from './oauth2';
@@ -24,8 +24,7 @@ const FILES_ROOT = `/remote.php/dav/files/${ADMIN.user}`;
 describe('Nextcloud Files Trigger under OAuth2 (live n8n + Nextcloud)', () => {
 	let suite: OAuth2Suite;
 	const folderPath = `/e2e-files-trigger-${runId}`;
-	const fileName = `created-${runId}.txt`;
-	let createFileStatus: number;
+	const createdPaths: string[] = [];
 	let execution: Execution;
 	let picker: Array<{ name: string; value: string }>;
 
@@ -62,15 +61,26 @@ describe('Nextcloud Files Trigger under OAuth2 (live n8n + Nextcloud)', () => {
 		const { id, versionId } = await createAndPublish(suite.n8n, workflow);
 		try {
 			await waitForWorkflowPublished(suite, id, versionId);
-			const put = await rawNextcloudRequest(
-				nextcloudUrl,
-				authHeader,
-				'PUT',
-				`${FILES_ROOT}${encodeURI(folderPath)}/${fileName}`,
-				{ from: 'e2e' },
+			execution = await changeUntilExecution(
+				suite,
+				n8nUrl,
+				id,
+				'files trigger execution',
+				async (attempt) => {
+					const path = `${folderPath}/created-${runId}-${attempt}.txt`;
+					const put = await rawNextcloudRequest(
+						nextcloudUrl,
+						authHeader,
+						'PUT',
+						`${FILES_ROOT}${encodeURI(path)}`,
+						{ from: 'e2e' },
+					);
+					if (put.status !== 201) {
+						throw new Error(`PUT failed: ${put.status} ${JSON.stringify(put.body)}`);
+					}
+					createdPaths.push(path);
+				},
 			);
-			createFileStatus = put.status;
-			execution = await waitForExecution(suite, n8nUrl, id, 'files trigger execution');
 		} finally {
 			await deleteWorkflow(suite.n8n, id);
 		}
@@ -89,19 +99,14 @@ describe('Nextcloud Files Trigger under OAuth2 (live n8n + Nextcloud)', () => {
 		picker = response.data.results;
 	});
 
-	it('should create the watched file', () => {
-		expect(createFileStatus).toBeLessThan(300);
-	});
-
 	it('should fire the activated trigger when a file is created under OAuth2', () => {
 		expect(execution.status, describeFailure(execution)).toBe('success');
 		const items = outputs(execution)['Files Trigger'] ?? [];
-		expect(items).toEqual([
-			expect.objectContaining({
-				event: 'fileCreated',
-				path: `${folderPath}/${fileName}`,
-			}),
-		]);
+		expect(items.length).toBeGreaterThan(0);
+		for (const item of items) {
+			expect(item.event).toBe('fileCreated');
+			expect(createdPaths).toContain(item.path);
+		}
 	});
 
 	it('should list the watched folder through getFolders under OAuth2', () => {

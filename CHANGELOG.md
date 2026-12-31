@@ -10,7 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - OAuth2 support on the **Files**, **Deck** and **News** action nodes and the **Nextcloud Files Trigger** and **Nextcloud News Trigger**: the same **Authentication** selector as Calendar (default **Basic Auth**), credential-aware request routing, pickers, and OAuth2 error scrubbing.
-- Live Docker e2e coverage for Files, Deck and News actions and the Files and News triggers: OAuth2, Basic Auth regression, and token/client-secret leak checks (including an authentication failure).
+- Live Docker e2e coverage for Files, Deck and News: one representative operation per app under OAuth2, Basic Auth regression, and token/client-secret leak checks (including an authentication failure).
+- Live Docker e2e coverage for the Files and News triggers under OAuth2: activated polling, pickers and leak checks.
 
 ### Changed
 
@@ -22,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Calendar: requests, and the credentials they carry, no longer go to another server when **Calendar** holds a full URL of that server.
 - Calendar Update: a **Timezone** with line breaks or ICS delimiters is rejected instead of being written into the event.
+- Files and Files Trigger folder pickers: a later page of cached folder names is only served to a credential with the same app password or access token, not to any credential with the same server URL and username.
 
 ### Fixed
 
