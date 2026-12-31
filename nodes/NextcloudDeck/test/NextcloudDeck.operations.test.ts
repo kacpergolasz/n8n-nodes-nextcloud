@@ -863,50 +863,6 @@ describe('NextcloudDeck operations through execute', () => {
 		]);
 	});
 
-	// Runs while #118 is open: the node rejects the reply, so only the requests and item pairing
-	// are asserted here. The output shape is in the skipped #118 case below.
-	it('card move PUTs reorder to the destination stack for each item', async () => {
-		const { output, requests } = await runExecute(node, {
-			items: [
-				{
-					params: {
-						resource: 'card',
-						operation: 'move',
-						board: locator(boardOne.id),
-						cardId: String(cardOne.id),
-						toStack: locator(stackTwo.id),
-						order: 0,
-					},
-				},
-				{
-					params: {
-						resource: 'card',
-						operation: 'move',
-						board: locator(boardTwo.id),
-						cardId: String(cardTwo.id),
-						toStack: locator(stackOne.id),
-						order: 2,
-					},
-				},
-			],
-			replies: [cardReorder, cardReorder],
-			continueOnFail: true,
-		});
-
-		expect(requests).toHaveLength(2);
-		expectRequest(requests[0], {
-			method: 'PUT',
-			url: `${API}/boards/${boardOne.id}/stacks/${stackTwo.id}/cards/${cardOne.id}/reorder`,
-			body: { order: 0, stackId: stackTwo.id },
-		});
-		expectRequest(requests[1], {
-			method: 'PUT',
-			url: `${API}/boards/${boardTwo.id}/stacks/${stackOne.id}/cards/${cardTwo.id}/reorder`,
-			body: { order: 2, stackId: stackOne.id },
-		});
-		expect(output[0].map((item) => item.pairedItem)).toEqual([{ item: 0 }, { item: 1 }]);
-	});
-
 	it('reads resource and operation for each item', async () => {
 		const { output, requests } = await runExecute(node, {
 			items: [
@@ -1013,8 +969,7 @@ describe('NextcloudDeck operations through execute', () => {
 		expect(output).toBeDefined();
 	});
 
-	// TODO(#118): unskip when #118 is fixed — the reorder reply is a card list and parseEmpty rejects it.
-	it.skip('card move PUTs reorder and returns moved ids (#118)', async () => {
+	it('card move PUTs reorder and returns moved ids on the recorded card-list reply (#118)', async () => {
 		const { output, requests } = await runExecute(node, {
 			items: [
 				{
@@ -1072,6 +1027,26 @@ describe('NextcloudDeck operations through execute', () => {
 				pairedItem: { item: 1 },
 			},
 		]);
+	});
+
+	it('card move fails instead of reporting moved when the reply is not JSON (#118)', async () => {
+		await expect(
+			runExecute(node, {
+				items: [
+					{
+						params: {
+							resource: 'card',
+							operation: 'move',
+							board: locator(boardOne.id),
+							cardId: String(cardOne.id),
+							toStack: locator(stackTwo.id),
+							order: 0,
+						},
+					},
+				],
+				replies: ['<html>Login</html>'],
+			}),
+		).rejects.toThrow('the action may have been applied');
 	});
 });
 
