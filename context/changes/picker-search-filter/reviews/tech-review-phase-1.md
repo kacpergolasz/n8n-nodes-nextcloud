@@ -20,7 +20,8 @@ Verdicts describe the branch as reviewed; F1 is fixed on it.
 
 ## Checked
 
-- Change checks: OK on #208 and #209, no `LOOK` lines.
+- Change checks: OK on #208 and on #209 before this review, with no `LOOK` lines.
+- `LOOK` after the Calendar fix, on #209: the News and News Trigger test files also pass on the old code. Expected. They only strengthen the folder-plus-text cases (ae87214), and the News code they cover is the same as on #208. Mutations that ignore the folder do fail them. The new Calendar test fails on the old code.
 - Security: the typed text is only compared with names already loaded. It reaches no URL, body, log or regular expression. Error handling and secret scrubbing are unchanged.
 - Tests: in a copy of the code, mutations of the matching rule, of passing the text on in each of the seven pickers and of the folder narrowing were all caught.
 - Correctness: the method signature matches how n8n calls it, all seven pickers are `searchable`, and none paginates.
