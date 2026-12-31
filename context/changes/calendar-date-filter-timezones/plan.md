@@ -182,7 +182,7 @@ change, one excluded and one moved occurrence.
 
 ## Phase 3: Objects without the `.ics` suffix
 
-Whether this phase belongs in this change is open (provisional — PR thread Q2).
+In scope for this change (Kacper, PR thread Q2).
 
 ### Overview
 

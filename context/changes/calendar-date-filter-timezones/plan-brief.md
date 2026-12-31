@@ -30,7 +30,7 @@ and, for suffix-less objects, the three other event operations.
 | Expansion | Second request for recurring resources only (R1) | Ordinary events keep their current output. | Profile A8 |
 | Only After or only Before | Series returned once, unexpanded (Q1, provisional) | Expansion needs both bounds, and inventing one would cut results silently. | Plan |
 | Update / Delete | Act on the whole series; documented (R2) | Per-occurrence edits are a separate change. | Profile S2 |
-| Objects without `.ics` | Phase 3 of this change (Q2, provisional) | The issue names it, and it also loses events silently. | Plan |
+| Objects without `.ics` | Phase 3 of this change (Q2) | The issue names it, and it also loses events silently. | Kacper |
 
 ## Scope
 
