@@ -31,6 +31,8 @@ get a 429.
 | `files-oauth2.e2e.test.ts` | Files under OAuth2 and Basic Auth, including the revoked-token failure leak check.                         |
 | `deck-oauth2.e2e.test.ts` | Deck under OAuth2 and Basic Auth.                                                                             |
 | `news-oauth2.e2e.test.ts` | News under OAuth2 and Basic Auth.                                                                             |
+| `files-trigger-oauth2.e2e.test.ts` | Nextcloud Files Trigger under OAuth2: activated polling and getFolders picker.                        |
+| `news-trigger-oauth2.e2e.test.ts` | Nextcloud News Trigger under OAuth2: activated polling and folder/feed pickers.                        |
 | `suiteBearerProbe.e2e.test.ts` | Deck and News REST bases accept an OAuth2 Bearer token.                                                |
 | `action-responses.e2e.test.ts` | Records what News, Files and Deck body-discarding writes answer on success (`[]`, `null`, card list, objects, OCS `data: []`), checks them with `parseEmpty`, and runs the actions plus Deck Card → Move through the nodes. |
 
@@ -53,3 +55,5 @@ The `e2e` GitHub workflow (`.github/workflows/e2e.yml`) runs this suite on pull 
   `http://localhost:18080`. Only the consent step needs the latter.
 - Nextcloud seeds a welcome event in the default calendar, so "Get Many" returns more than
   the event the test created.
+- Polling trigger tests activate a workflow polling every minute: activation seeds state
+  immediately, then the change made afterwards fires on the next tick.

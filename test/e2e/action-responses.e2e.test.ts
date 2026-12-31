@@ -3,7 +3,12 @@ import { writeFileSync } from 'node:fs';
 
 import { inject } from 'vitest';
 
-import { compose, occ } from './nextcloud';
+import {
+	basicAuthHeader,
+	publishFeedFile,
+	rawNextcloudRequest,
+	type RawReply,
+} from './nextcloud';
 import {
 	ADMIN,
 	appNode,
@@ -37,52 +42,10 @@ const OCS_SHARES = '/ocs/v2.php/apps/files_sharing/api/v1/shares';
 // .html: Nextcloud's rewrite rules route unknown extensions such as .xml to index.php (404).
 const FEED_FILE = `e2e-feed-${runId}.html`;
 
-const authHeader = `Basic ${Buffer.from(`${ADMIN.user}:${ADMIN.password}`).toString('base64')}`;
-
-type RawReply = { method: string; path: string; status: number; body: unknown };
+const authHeader = basicAuthHeader(ADMIN.user, ADMIN.password);
 
 async function raw(method: string, path: string, body?: unknown): Promise<RawReply> {
-	const response = await fetch(`${nextcloudUrl}${path}`, {
-		method,
-		headers: {
-			Authorization: authHeader,
-			'OCS-APIRequest': 'true',
-			Accept: 'application/json',
-			...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-		},
-		body: body === undefined ? undefined : JSON.stringify(body),
-	});
-	const text = await response.text();
-	let parsed: unknown = text;
-	try {
-		parsed = text === '' ? '' : JSON.parse(text);
-	} catch {
-		// keep the text: WebDAV replies are not JSON
-	}
-	return { method, path, status: response.status, body: parsed };
-}
-
-function rssFeed(title: string): string {
-	const items = [1, 2, 3]
-		.map(
-			(n) =>
-				`<item><title>Item ${n}</title><link>http://localhost/e2e/${runId}/${n}</link>` +
-				`<guid>e2e-${runId}-${n}</guid><description>Item ${n}</description>` +
-				`<pubDate>Sun, 20 Dec 2026 1${n}:00:00 GMT</pubDate></item>`,
-		)
-		.join('');
-	return (
-		`<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>${title}</title>` +
-		`<link>http://localhost/</link><description>e2e</description>${items}</channel></rss>`
-	);
-}
-
-/** Serves an RSS file from the Nextcloud web root so the News app can fetch it locally. */
-function publishFeedFile(name: string, title: string): string {
-	occ('config:system:set', 'allow_local_remote_servers', '--value=true', '--type=boolean');
-	const xml = rssFeed(title).replace(/'/g, "'\\''");
-	compose('exec', '-T', 'nextcloud', 'sh', '-c', `printf '%s' '${xml}' > /var/www/html/${name}`);
-	return `http://localhost/${name}`;
+	return await rawNextcloudRequest(nextcloudUrl, authHeader, method, path, body);
 }
 
 type NewsFixture = { folderId: number; otherFolderId: number; feedId: number; itemIds: number[] };
@@ -92,7 +55,11 @@ async function createNewsFixture(label: string): Promise<NewsFixture> {
 	const other = await raw('POST', `${NEWS_API}/folders`, { name: `E2E ${label} B ${runId}` });
 	const folderId = (folder.body as { folders: Array<{ id: number }> }).folders[0].id;
 	const otherFolderId = (other.body as { folders: Array<{ id: number }> }).folders[0].id;
-	const feedUrl = publishFeedFile(`${label}-${FEED_FILE}`, `E2E ${label} feed ${runId}`);
+	const feedUrl = publishFeedFile(
+		`${label}-${FEED_FILE}`,
+		`E2E ${label} feed ${runId}`,
+		`${runId}-${label}`,
+	);
 	const feed = await raw('POST', `${NEWS_API}/feeds`, { url: feedUrl, folderId });
 	if (feed.status !== 200) {
 		throw new Error(`feed create failed: ${feed.status} ${JSON.stringify(feed.body)}`);

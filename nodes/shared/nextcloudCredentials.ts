@@ -136,12 +136,25 @@ export function parseAuthenticationMode(value: unknown): NextcloudAuthentication
 	return parseRequiredString(value, 'Authentication') === 'oAuth2' ? 'oAuth2' : 'basicAuth';
 }
 
+/**
+ * Read the Authentication parameter with the right signature for the n8n context:
+ * execute contexts take (name, itemIndex, fallback); poll and load-options contexts
+ * take (name, fallback).
+ */
+export function readAuthenticationMode(
+	context: NextcloudRequestContext,
+): NextcloudAuthenticationMode {
+	const value =
+		'getInputData' in context
+			? context.getNodeParameter('authentication', 0, 'basicAuth')
+			: context.getNodeParameter('authentication', 'basicAuth');
+	return parseAuthenticationMode(value);
+}
+
 export async function getNextcloudCredentials(
 	context: NextcloudRequestContext,
 ): Promise<NextcloudCredentialData> {
-	const authentication = parseAuthenticationMode(
-		context.getNodeParameter('authentication', 0, 'basicAuth'),
-	);
+	const authentication = readAuthenticationMode(context);
 	const credentialName = resolveCredentialName(authentication);
 	const raw = await context.getCredentials(credentialName);
 	return parseNextcloudCredential(credentialName, raw);

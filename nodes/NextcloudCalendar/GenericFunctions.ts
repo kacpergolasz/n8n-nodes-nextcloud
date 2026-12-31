@@ -4,7 +4,7 @@ import { assertHttpMethodIsValid } from '../shared/assertHttpMethodIsValid';
 import type { NextcloudHttpMethod } from '../shared/assertHttpMethodIsValid';
 import {
 	getNextcloudCredentials,
-	parseAuthenticationMode,
+	readAuthenticationMode,
 	resolveCredentialName,
 } from '../shared/nextcloudCredentials';
 import type { NextcloudRequestContext } from '../shared/requestContext';
@@ -190,10 +190,7 @@ export async function nextcloudRequest(
 	assertHttpMethodIsValid(method);
 
 	const resolvedCredentialName =
-		credentialName ??
-		resolveCredentialName(
-			parseAuthenticationMode(context.getNodeParameter('authentication', 0, 'basicAuth')),
-		);
+		credentialName ?? resolveCredentialName(readAuthenticationMode(context));
 
 	return await context.helpers.httpRequestWithAuthentication.call(context, resolvedCredentialName, {
 		method: method,

@@ -12,6 +12,68 @@ export function compose(...args: string[]): string {
 	});
 }
 
+export function basicAuthHeader(user: string, password: string): string {
+	return `Basic ${Buffer.from(`${user}:${password}`).toString('base64')}`;
+}
+
+export type RawReply = {
+	method: string;
+	path: string;
+	status: number;
+	body: unknown;
+};
+
+/** JSON call against Nextcloud as an admin, returning the parsed body even on non-2xx. */
+export async function rawNextcloudRequest(
+	origin: string,
+	authHeader: string,
+	method: string,
+	path: string,
+	body?: unknown,
+): Promise<RawReply> {
+	const response = await fetch(`${origin}${path}`, {
+		method,
+		headers: {
+			Authorization: authHeader,
+			'OCS-APIRequest': 'true',
+			Accept: 'application/json',
+			...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+		},
+		body: body === undefined ? undefined : JSON.stringify(body),
+	});
+	const text = await response.text();
+	let parsed: unknown = text;
+	try {
+		parsed = text === '' ? '' : JSON.parse(text);
+	} catch {
+		// keep the text: WebDAV replies are not JSON
+	}
+	return { method, path, status: response.status, body: parsed };
+}
+
+export function rssFeed(title: string, tag: string): string {
+	const items = [1, 2, 3]
+		.map(
+			(n) =>
+				`<item><title>Item ${n}</title><link>http://localhost/e2e/${tag}/${n}</link>` +
+				`<guid>e2e-${tag}-${n}</guid><description>Item ${n}</description>` +
+				`<pubDate>Sun, 20 Dec 2026 1${n}:00:00 GMT</pubDate></item>`,
+		)
+		.join('');
+	return (
+		`<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>${title}</title>` +
+		`<link>http://localhost/</link><description>e2e</description>${items}</channel></rss>`
+	);
+}
+
+/** Serves an RSS file from the Nextcloud web root so the News app can fetch it locally. */
+export function publishFeedFile(name: string, title: string, tag: string): string {
+	occ('config:system:set', 'allow_local_remote_servers', '--value=true', '--type=boolean');
+	const xml = rssFeed(title, tag).replace(/'/g, "'\\''");
+	compose('exec', '-T', 'nextcloud', 'sh', '-c', `printf '%s' '${xml}' > /var/www/html/${name}`);
+	return `http://localhost/${name}`;
+}
+
 export function occ(...args: string[]): string {
 	return compose('exec', '-T', '-u', 'www-data', 'nextcloud', 'php', 'occ', ...args);
 }

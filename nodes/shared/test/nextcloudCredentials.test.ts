@@ -1,6 +1,9 @@
+import type { IExecuteFunctions, ILoadOptionsFunctions, IPollFunctions } from 'n8n-workflow';
+
 import {
 	parseBasicNextcloudCredentials,
 	parseNextcloudCredential,
+	readAuthenticationMode,
 	toScrubSecretsInput,
 } from '../nextcloudCredentials';
 
@@ -88,6 +91,45 @@ describe('nextcloudCredentials', () => {
 				username: 'ncuser',
 			}),
 		).toThrow('Base URL is required');
+	});
+
+	it('reads authentication with the execute-context signature on execute contexts', () => {
+		const getNodeParameter = vi.fn(
+			(name: string, itemIndex: number, fallback?: unknown) =>
+				name === 'authentication' && itemIndex === 0 ? fallback : undefined,
+		);
+		const context = {
+			getInputData: () => [{ json: {} }],
+			getNodeParameter,
+		} as unknown as IExecuteFunctions;
+
+		expect(readAuthenticationMode(context)).toBe('basicAuth');
+		expect(getNodeParameter).toHaveBeenCalledWith('authentication', 0, 'basicAuth');
+	});
+
+	it('reads authentication with the fallback signature on poll and load-options contexts', () => {
+		const getNodeParameter = vi.fn((name: string, fallback?: unknown) =>
+			name === 'authentication' ? fallback : undefined,
+		);
+		const pollContext = { getNodeParameter } as unknown as IPollFunctions;
+		const loadOptionsContext = { getNodeParameter } as unknown as ILoadOptionsFunctions;
+
+		expect(readAuthenticationMode(pollContext)).toBe('basicAuth');
+		expect(readAuthenticationMode(loadOptionsContext)).toBe('basicAuth');
+		expect(getNodeParameter).toHaveBeenCalledWith('authentication', 'basicAuth');
+	});
+
+	it('reads an explicit oAuth2 value in every context', () => {
+		const executeContext = {
+			getInputData: () => [{ json: {} }],
+			getNodeParameter: () => 'oAuth2',
+		} as unknown as IExecuteFunctions;
+		const pollContext = {
+			getNodeParameter: () => 'oAuth2',
+		} as unknown as IPollFunctions;
+
+		expect(readAuthenticationMode(executeContext)).toBe('oAuth2');
+		expect(readAuthenticationMode(pollContext)).toBe('oAuth2');
 	});
 
 	it('builds the scrub secret shape for each auth mode', () => {

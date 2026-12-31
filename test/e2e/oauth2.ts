@@ -1,7 +1,7 @@
 /* eslint-disable @n8n/community-nodes/no-hardcoded-secrets -- dev-only e2e harness, never published (package files: dist) */
 import { inject } from 'vitest';
 
-import { Session } from './http';
+import { Session, waitFor } from './http';
 import {
 	callWebhook,
 	createAndPublish,
@@ -46,6 +46,25 @@ export function appNode(
 		parameters: { authentication: auth, ...parameters },
 		credentials: { [auth === 'oAuth2' ? 'nextcloudOAuth2Api' : 'nextcloudApi']: credential },
 	};
+}
+
+/** Polling trigger node, polling every minute (n8n's minimum interval). */
+export function triggerNode(
+	name: string,
+	type: string,
+	auth: Auth,
+	credential: Credential,
+	parameters: Record<string, unknown>,
+	position: number,
+) {
+	return appNode(
+		name,
+		type,
+		auth,
+		credential,
+		{ pollTimes: { item: [{ mode: 'everyMinute' }] }, ...parameters },
+		position,
+	);
 }
 
 /** Webhook -> nodes, chained in order, answering with the last node. */
@@ -185,6 +204,31 @@ export async function setupOAuth2Suite(
 	};
 	suite.refreshSecrets();
 	return suite;
+}
+
+/** Wait for the active workflow's first finished poll-trigger execution. */
+export async function waitForExecution(
+	suite: OAuth2Suite,
+	n8nUrl: string,
+	workflowId: string,
+	label: string,
+	timeoutMs = 120_000,
+): Promise<Execution> {
+	return await waitFor(
+		label,
+		async () => {
+			try {
+				const execution = await latestExecution(n8nUrl, suite.apiKey, workflowId);
+				return ['success', 'error', 'failed', 'crashed'].includes(execution.status)
+					? execution
+					: undefined;
+			} catch {
+				return undefined;
+			}
+		},
+		timeoutMs,
+		2_000,
+	);
 }
 
 export async function runWorkflow(

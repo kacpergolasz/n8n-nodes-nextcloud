@@ -11,6 +11,7 @@ import {
 } from '../NextcloudFiles/GenericFunctions';
 import type { DirectoryEntry } from '../NextcloudFiles/FilesInterface';
 import { scrubErrorMessage } from '../NextcloudFiles/shared/scrubSecrets';
+import type { ScrubSecretsInput } from '../NextcloudFiles/shared/scrubSecrets';
 import { toScrubSecretsInput } from '../shared/nextcloudCredentials';
 import { isPlainObject, parseLocatorParamValue, parseStringArray } from '../shared/parse';
 import { LAST_TIME_CHECKED_KEY, getLastTimeChecked } from '../shared/pollHelpers';
@@ -221,7 +222,15 @@ export async function runDirectoryPoll(
 			const folderPath = resolveFolderToWatch(context);
 			return { credentials, folderPath };
 		},
-		(error) => scrubErrorMessage(error),
+		async (error) => {
+			let secrets: ScrubSecretsInput | undefined;
+			try {
+				secrets = toScrubSecretsInput(await getCredentials(context));
+			} catch {
+				// ignore credential load failures while scrubbing
+			}
+			return scrubErrorMessage(error, secrets);
+		},
 	);
 
 	const isInitialized = isDirectoryPollInitialized(staticData, folderPath);

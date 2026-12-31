@@ -32,9 +32,7 @@ One shared credential works across all suite nodes. Create either (or both):
 | **Nextcloud API**        | Basic Auth (`baseUrl` / `username` / `appPassword`)  | Default path; use a Nextcloud app password                            |
 | **Nextcloud OAuth2 API** | OAuth2 (`baseUrl` / `username` / client id & secret) | Confidential client; Nextcloud grants full account access (no scopes) |
 
-**OAuth2 support:** the **Calendar**, **Files**, **Deck** and **News** action nodes offer the **Authentication** selector (**Basic Auth** or **OAuth2**). Set it to match the credential you attach; existing workflows without the parameter keep using Basic Auth. Resource fields support **From List** and **By ID** in both modes.
-
-The **Nextcloud Files Trigger** and **Nextcloud News Trigger** are Basic Auth only for now (OAuth2 trigger support is tracked in #87).
+**OAuth2 support:** the **Calendar**, **Files**, **Deck** and **News** action nodes and the **Nextcloud Files Trigger** and **Nextcloud News Trigger** offer the **Authentication** selector (**Basic Auth** or **OAuth2**). Set it to match the credential you attach; existing workflows without the parameter keep using Basic Auth. Resource fields support **From List** and **By ID** in both modes.
 
 ### OAuth2 setup
 
@@ -44,7 +42,7 @@ The **Nextcloud Files Trigger** and **Nextcloud News Trigger** are Basic Auth on
 4. Complete the OAuth consent flow in n8n.
 
 > [!NOTE]
-> Live OAuth2 consent, per-app operations and secret-scrubbing for Calendar, Files, Deck and News are covered by the Docker e2e suite (`npm run test:e2e`).
+> Live OAuth2 consent, per-app operations, trigger polling and secret-scrubbing for Calendar, Files, Deck, News and the Files and News triggers are covered by the Docker e2e suite (`npm run test:e2e`).
 
 ## Applications
 

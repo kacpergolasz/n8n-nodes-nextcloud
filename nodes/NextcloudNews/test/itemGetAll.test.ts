@@ -56,6 +56,7 @@ describe('itemGetAll', () => {
 
 	function makeContext(params: Record<string, unknown>) {
 		return {
+			getInputData: () => [{ json: {} }],
 			getNodeParameter: (
 				name: string,
 				_index: number,

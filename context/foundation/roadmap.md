@@ -3,7 +3,7 @@ project: "Nextcloud community node (complete integration)"
 version: 1
 status: draft
 created: 2026-07-18
-updated: 2026-12-25
+updated: 2026-12-30
 prd_version: 1
 main_goal: quality
 top_blocker: none
@@ -29,6 +29,7 @@ n8n lacks a complete Nextcloud suite: core only offers a thin file surface, and 
 |---|---|---|---|---|---|
 | S-02 | shared-oauth2-credential | create and use shared OAuth2 credential across suite nodes (proven on Calendar) | S-01 | FR-002 | proposed |
 | S-15 | oauth2-for-files-deck-and-news | use the shared OAuth2 credential on Files, Deck and News action nodes | S-02 | FR-002 | proposed |
+| S-16 | oauth2-for-files-trigger-and-news-trigger | use the shared OAuth2 credential on the Nextcloud Files Trigger and Nextcloud News Trigger | S-02, S-15 | FR-002 | proposed |
 | S-05 | nextcloud-talk | automate Nextcloud Talk | S-01 | FR-006 | proposed |
 | S-08 | suite-pagination | get consistent Get Many across Calendar/Deck/Files (+ Talk/Tasks/Contacts as they land) with News Item envelope (`{ items, nextOffset }`), including reliable Calendar CalDAV listing | S-01, S-06 | US-01, FR-001 | proposed |
 | S-09 | suite-partial-update | update Calendar/Deck/Talk/Tasks/Contacts entities with only changed fields (safe GET→whitelist-merge→PUT) | S-01, S-04 | US-01, FR-001, FR-005 | proposed |
@@ -198,8 +199,20 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Parallel with:** S-05, S-08, S-09, S-11, S-12, S-13, S-14
 - **Blockers:** —
 - **Unknowns:** —
-- **Risk:** Deck and News REST paths must accept the OAuth2 Bearer token; settled live by the e2e suite. Triggers stay Basic Auth only until follow-up #87; Talk joins when S-05 lands.
-- **Follow-ups:** #87 (OAuth2 for Files Trigger and News Trigger), S-05 (Talk).
+- **Risk:** Deck and News REST paths must accept the OAuth2 Bearer token; settled live by the e2e suite. Action nodes only; triggers follow in S-16. Talk joins when S-05 lands.
+- **Follow-ups:** S-16 / #87 (OAuth2 for Files Trigger and News Trigger), S-05 (Talk).
+- **Status:** proposed
+
+### S-16: OAuth2 for Files Trigger and News Trigger
+
+- **Outcome:** user can use the shared Nextcloud OAuth2 credential on the Nextcloud Files Trigger and Nextcloud News Trigger (Basic Auth unchanged, pickers and error scrubbing included).
+- **Change ID:** oauth2-for-files-trigger-and-news-trigger
+- **PRD refs:** FR-002
+- **Prerequisites:** S-02, S-15
+- **Parallel with:** S-05, S-08, S-09, S-11, S-12, S-13, S-14
+- **Blockers:** —
+- **Unknowns:** —
+- **Risk:** Polling and load-options contexts read node parameters with a different signature than execute contexts; the shared reader must keep the Basic Auth fallback for saved workflows.
 - **Status:** proposed
 
 ### S-03: Nextcloud Files/Drive

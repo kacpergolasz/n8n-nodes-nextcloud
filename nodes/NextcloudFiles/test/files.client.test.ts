@@ -7,6 +7,7 @@ function n8nContext(
 	username = 'alice',
 ): NextcloudRequestContext {
 	return {
+		getInputData: () => [{ json: {} }],
 		getNodeParameter: (_name: string, _index: number, defaultValue?: unknown) => defaultValue,
 		getCredentials: async () => ({
 			baseUrl,
@@ -140,6 +141,7 @@ describe('FilesClient.fromN8nContext', () => {
 
 	it('rejects a missing credential base URL', async () => {
 		const context = {
+			getInputData: () => [{ json: {} }],
 			getNodeParameter: (_name: string, _index: number, defaultValue?: unknown) => defaultValue,
 			getCredentials: async () => ({ username: 'alice', appPassword: 'secret' }),
 			helpers: { httpRequestWithAuthentication: vi.fn() },
@@ -150,6 +152,7 @@ describe('FilesClient.fromN8nContext', () => {
 
 	it('rejects a missing credential username', async () => {
 		const context = {
+			getInputData: () => [{ json: {} }],
 			getNodeParameter: (_name: string, _index: number, defaultValue?: unknown) => defaultValue,
 			getCredentials: async () => ({
 				baseUrl: 'https://cloud.example.com',
